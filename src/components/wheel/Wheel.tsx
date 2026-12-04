@@ -42,17 +42,17 @@ export default function Wheel({ active, onSelect, mode }: Props) {
               d={s.path}
               className={
                 isActive
-                  ? 'fill-amber-400'
+                  ? 'fill-accent'
                   : isMajor
-                    ? 'fill-slate-600'
-                    : 'fill-slate-700'
+                    ? 'fill-seg-major'
+                    : 'fill-seg-minor'
               }
             />
             <text
               x={s.label.x}
               y={s.label.y - 3}
               textAnchor="middle"
-              className={`pointer-events-none text-[13px] font-bold ${isActive ? 'fill-slate-900' : 'fill-white'}`}
+              className={`pointer-events-none text-[13px] font-bold ${isActive ? 'fill-accent-ink' : 'fill-ink'}`}
             >
               {label.primary}
             </text>
@@ -61,7 +61,7 @@ export default function Wheel({ active, onSelect, mode }: Props) {
                 x={s.label.x}
                 y={s.label.y + 11}
                 textAnchor="middle"
-                className={`pointer-events-none text-[10px] ${isActive ? 'fill-slate-800' : 'fill-slate-300'}`}
+                className={`pointer-events-none text-[10px] ${isActive ? 'fill-accent-sub' : 'fill-ink-soft'}`}
               >
                 {label.secondary}
               </text>
@@ -69,16 +69,16 @@ export default function Wheel({ active, onSelect, mode }: Props) {
           </g>
         );
       })}
-      <circle cx={CENTER} cy={CENTER} r={R_INNER - 6} className="fill-slate-900" />
+      <circle cx={CENTER} cy={CENTER} r={R_INNER - 6} className="fill-hub" />
       <text
         x={CENTER}
         y={CENTER + 6}
         textAnchor="middle"
-        className="fill-amber-400 text-[34px] font-extrabold"
+        className="fill-accent-text text-[34px] font-extrabold"
       >
         {center.primary}
       </text>
-      <text x={CENTER} y={CENTER + 24} textAnchor="middle" className="fill-slate-300 text-[12px]">
+      <text x={CENTER} y={CENTER + 24} textAnchor="middle" className="fill-ink-soft text-[12px]">
         {mode === 'dual' ? `${current.openKey} · ${current.classicEs}` : center.secondary}
       </text>
     </svg>

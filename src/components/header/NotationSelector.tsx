@@ -8,7 +8,7 @@ interface Props {
 
 export default function NotationSelector({ mode, onChange }: Props) {
   return (
-    <header className="w-full max-w-3xl">
+    <header className="w-full">
       <div
         role="radiogroup"
         aria-label="Nomenclatura"
@@ -25,12 +25,12 @@ export default function NotationSelector({ mode, onChange }: Props) {
               onClick={() => onChange(o.mode)}
               className={`touch-manipulation rounded-xl px-3 py-3 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
                 selected
-                  ? 'bg-amber-400 text-slate-900'
-                  : 'bg-slate-800 text-white hover:bg-slate-700'
+                  ? 'bg-amber-400 text-accent-ink'
+                  : 'bg-surface text-ink hover:bg-raised'
               }`}
             >
               <span className="block text-sm font-bold">{o.label}</span>
-              <span className={`block text-[11px] ${selected ? 'text-slate-800' : 'text-slate-400'}`}>
+              <span className={`block text-[11px] ${selected ? 'text-accent-sub' : 'text-ink-mute'}`}>
                 {o.hint}
               </span>
             </button>

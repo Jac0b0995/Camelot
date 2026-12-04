@@ -21,20 +21,20 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
 
   return (
     <section
-      className="w-full max-w-md rounded-2xl bg-slate-800 p-5 text-white"
+      className="w-full max-w-md rounded-2xl bg-surface p-5 text-ink"
       aria-label={`Tarjeta de ${key.id}`}
     >
       <header className="mb-3">
         <div className="flex items-baseline gap-3">
-          <h2 className="text-4xl font-extrabold text-amber-400">{head.primary}</h2>
-          <span className="text-lg text-slate-300">{head.secondary}</span>
+          <h2 className="text-4xl font-extrabold text-accent-text">{head.primary}</h2>
+          <span className="text-lg text-ink-soft">{head.secondary}</span>
         </div>
         {mode === 'dual' && (
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-ink-soft">
             {key.classicEs} · {key.classicEn}
           </p>
         )}
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-ink-mute">
           {key.accidentals} · {key.mood}
         </p>
       </header>
@@ -47,19 +47,19 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
               key={type}
               type="button"
               onClick={() => onSelect(p.to)}
-              className="touch-manipulation rounded-xl bg-slate-700 p-3 text-left hover:bg-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="touch-manipulation rounded-xl bg-raised p-3 text-left hover:bg-raised-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
             >
-              <span className="block text-xs text-slate-300">
+              <span className="block text-xs text-ink-soft">
                 {icon} {p.label}
               </span>
-              <span className="block text-xl font-bold text-amber-400">{formatKey(KEYS_BY_ID[p.to], mode).primary}</span>
-              <span className="block text-xs text-slate-400">{p.effect}</span>
+              <span className="block text-xl font-bold text-accent-text">{formatKey(KEYS_BY_ID[p.to], mode).primary}</span>
+              <span className="block text-xs text-ink-mute">{p.effect}</span>
             </button>
           );
         })}
       </div>
 
-      <ul className="list-disc space-y-1 pl-5 text-sm text-slate-200">
+      <ul className="list-disc space-y-1 pl-5 text-sm text-ink-body">
         {key.tips.map((tip) => (
           <li key={tip}>{tip}</li>
         ))}

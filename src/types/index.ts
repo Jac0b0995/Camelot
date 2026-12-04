@@ -43,3 +43,5 @@ export interface Progression {
   difficulty: Difficulty;
   steps: ProgressionStep[];
 }
+
+export type Theme = 'dark' | 'light';
