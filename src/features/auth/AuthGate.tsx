@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { supabaseConfigurado } from '../../services/supabase';
 import AuthScreen from './AuthScreen';
+import BlockedScreen from './BlockedScreen';
 import PendingScreen from './PendingScreen';
 import ResetPasswordScreen from './ResetPasswordScreen';
 import { useAuth } from './useAuth';
@@ -17,6 +18,18 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   if (!auth.signedIn) return <AuthScreen />;
 
   const status = auth.profile?.access_status ?? null;
-  if (status === 'free' || status === 'paid') return <>{children}</>;
+  if (status === 'free' || status === 'paid') {
+    if (auth.guard && !auth.guard.ok) {
+      return (
+        <BlockedScreen
+          reason={auth.guard.reason}
+          adminWhatsapp={auth.guard.adminWhatsapp}
+          email={auth.profile?.email || null}
+          onRetry={auth.refresh}
+        />
+      );
+    }
+    return <>{children}</>;
+  }
   return <PendingScreen email={auth.profile?.email ?? null} status={status} onRefresh={auth.refresh} />;
 }

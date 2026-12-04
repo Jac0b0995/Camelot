@@ -56,3 +56,12 @@ export interface Profile {
   device_id: string | null;
   membership_expires_at: string | null;
 }
+
+export interface AppSettings {
+  admin_whatsapp: string;
+  offline_max_hours: number;
+}
+
+export type BlockReason = 'device_mismatch' | 'offline_expired' | 'clock_back' | 'no_pass';
+
+export type GuardResult = { ok: true } | { ok: false; reason: BlockReason; adminWhatsapp: string };

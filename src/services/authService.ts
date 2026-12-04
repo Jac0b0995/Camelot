@@ -1,6 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import type { Profile } from '../types';
+import { offlineGuard } from './offlineGuard';
+import type { AppSettings, Profile } from '../types';
+
+function esErrorDeRed(msg: string): boolean {
+  return !navigator.onLine || /fetch|network|failed/i.test(msg);
+}
 
 export interface AuthResult {
   error: string | null;
@@ -36,6 +41,7 @@ export const authService = {
   },
 
   async signOut(): Promise<void> {
+    offlineGuard.clearPass();
     await supabase?.auth.signOut();
   },
 
@@ -59,14 +65,34 @@ export const authService = {
     return data.session;
   },
 
-  async getProfile(userId: string): Promise<Profile | null> {
+  /** `offline` = true si falló por red (no por perfil inexistente). */
+  async getProfile(userId: string): Promise<{ profile: Profile | null; offline: boolean }> {
+    if (!supabase) return { profile: null, offline: false };
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,email,role,access_status,device_id,membership_expires_at')
+        .eq('id', userId)
+        .maybeSingle();
+      if (error) return { profile: null, offline: esErrorDeRed(error.message) };
+      return { profile: (data as Profile | null) ?? null, offline: false };
+    } catch {
+      return { profile: null, offline: true };
+    }
+  },
+
+  async getSettings(): Promise<AppSettings | null> {
     if (!supabase) return null;
-    const { data } = await supabase
-      .from('profiles')
-      .select('id,email,role,access_status,device_id,membership_expires_at')
-      .eq('id', userId)
-      .maybeSingle();
-    return (data as Profile | null) ?? null;
+    try {
+      const { data } = await supabase
+        .from('app_settings')
+        .select('admin_whatsapp,offline_max_hours')
+        .eq('id', 1)
+        .maybeSingle();
+      return (data as AppSettings | null) ?? null;
+    } catch {
+      return null;
+    }
   },
 
   /** Escucha cambios de sesión. Devuelve la función para dejar de escuchar. */
