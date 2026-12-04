@@ -3,6 +3,7 @@ import ActiveKeyCard from './components/card/ActiveKeyCard'
 import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
+import AuthGate from './features/auth/AuthGate'
 import { storageService } from './services/storageService'
 import type { KeyId, NotationMode, Theme } from './types'
 
@@ -19,7 +20,7 @@ function loadTheme(): Theme {
   return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-function App() {
+function Main() {
   const [active, setActive] = useState<KeyId>('8B')
   const [mode, setMode] = useState<NotationMode>(loadMode)
 
@@ -55,6 +56,14 @@ function App() {
         <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
       </div>
     </main>
+  )
+}
+
+function App() {
+  return (
+    <AuthGate>
+      <Main />
+    </AuthGate>
   )
 }
 

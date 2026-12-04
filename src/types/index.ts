@@ -45,3 +45,14 @@ export interface Progression {
 }
 
 export type Theme = 'dark' | 'light';
+
+export type AccessStatus = 'pending' | 'free' | 'paid' | 'suspended';
+
+export interface Profile {
+  id: string;
+  email: string;
+  role: 'user' | 'admin';
+  access_status: AccessStatus;
+  device_id: string | null;
+  membership_expires_at: string | null;
+}
