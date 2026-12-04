@@ -167,10 +167,10 @@ CREATE POLICY "Solo Admin edita configuracion"
 - [x] Crear `src/data/progressions.ts` con las **8 progresiones** usando exclusivamente IDs válidos de `keys24.ts`.
 
 ### Ola 2: Núcleo Musical Interactivo
-- [ ] Construir componente **Rueda SVG interactiva** de 24 segmentos con **Vista Doble** por defecto y confirmación grande en el centro.
-- [ ] Construir **Tarjeta Única Activa** debajo de la rueda (en móvil) o al lado derecho (en PC/tablet), con navegación en cadena al tocar cualquier badge de los 4 caminos (`↑ Energía +`, `↔ Continuar`, `↓ Energía -`, `⚡ Salto`).
-- [ ] Implementar **Selector de Nomenclatura/Software** en el header superior (Vista Doble, Camelot Rekordbox/Serato/VDJ, Open Key Traktor, Teoría Clásica).
-- [ ] Implementar **Modo Oscuro / Modo Claro** persistente vía `storageService.ts`.
+- [x] Construir componente **Rueda SVG interactiva** de 24 segmentos con **Vista Doble** por defecto y confirmación grande en el centro.
+- [x] Construir **Tarjeta Única Activa** debajo de la rueda (en móvil) o al lado derecho (en PC/tablet), con navegación en cadena al tocar cualquier badge de los 4 caminos (`↑ Energía +`, `↔ Continuar`, `↓ Energía -`, `⚡ Salto`).
+- [x] Implementar **Selector de Nomenclatura/Software** en el header superior (Vista Doble, Camelot Rekordbox/Serato/VDJ, Open Key Traktor, Teoría Clásica).
+- [x] Implementar **Modo Oscuro / Modo Claro** persistente vía `storageService.ts`.
 
 ### Ola 3: Identidad, Dispositivo Único y Offline (8 horas)
 - [ ] Construir pantallas de Auth: Login/Registro (Google OAuth + Correo/Contraseña), recuperación de clave y pantalla **`Pendiente de activación`**.
