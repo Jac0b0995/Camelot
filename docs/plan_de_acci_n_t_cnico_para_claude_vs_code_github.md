@@ -159,12 +159,12 @@ CREATE POLICY "Solo Admin edita configuracion"
 ## 6. Checklist de Ejecución por Olas (Guía paso a paso para Claude)
 
 ### Ola 1: Fundación, Seguridad y Base Musical
-- [ ] Inicializar proyecto con Vite (`react-ts`), instalar Tailwind CSS, `lucide-react`, `@supabase/supabase-js` y `vite-plugin-pwa`.
-- [ ] Configurar variables de entorno en `.env.local` y `.env.example`.
+- [x] Inicializar proyecto con Vite (`react-ts`), instalar Tailwind CSS, `lucide-react`, `@supabase/supabase-js` y `vite-plugin-pwa`.
+- [x] Configurar variables de entorno en `.env.local` y `.env.example`.
 - [ ] Ejecutar el script SQL de la Sección 4 en Supabase y promover manualmente la cuenta del dueño a `role = 'admin'`.
-- [ ] Crear `src/services/storageService.ts` (interfaz limpia `get`, `set`, `remove`).
-- [ ] Crear `src/data/keys24.ts` con las **24 tonalidades exactas** (Camelot `1A–12B`, Clásica EN/ES, Open Key, alteraciones, *mood*, 4 caminos armónicos verificados sin contradicciones y tips de mezcla/EQ).
-- [ ] Crear `src/data/progressions.ts` con las **8 progresiones** usando exclusivamente IDs válidos de `keys24.ts`.
+- [x] Crear `src/services/storageService.ts` (interfaz limpia `get`, `set`, `remove`).
+- [x] Crear `src/data/keys24.ts` con las **24 tonalidades exactas** (Camelot `1A–12B`, Clásica EN/ES, Open Key, alteraciones, *mood*, 4 caminos armónicos verificados sin contradicciones y tips de mezcla/EQ).
+- [x] Crear `src/data/progressions.ts` con las **8 progresiones** usando exclusivamente IDs válidos de `keys24.ts`.
 
 ### Ola 2: Núcleo Musical Interactivo
 - [ ] Construir componente **Rueda SVG interactiva** de 24 segmentos con **Vista Doble** por defecto y confirmación grande en el centro.
