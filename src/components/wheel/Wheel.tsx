@@ -1,10 +1,13 @@
-import { useState } from 'react';
 import { KEYS_BY_ID } from '../../data/keys24';
 import type { KeyId } from '../../types';
 import { CENTER, R_INNER, SEGMENTS, WHEEL_SIZE } from './wheelGeometry';
 
-export default function Wheel() {
-  const [active, setActive] = useState<KeyId>('8B');
+interface Props {
+  active: KeyId;
+  onSelect: (id: KeyId) => void;
+}
+
+export default function Wheel({ active, onSelect }: Props) {
   const current = KEYS_BY_ID[active];
 
   return (
@@ -25,9 +28,9 @@ export default function Wheel() {
             tabIndex={0}
             aria-label={`${key.id}, ${key.openKey}, ${key.classicEs}`}
             aria-pressed={isActive}
-            onClick={() => setActive(s.id)}
+            onClick={() => onSelect(s.id)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') setActive(s.id);
+              if (e.key === 'Enter' || e.key === ' ') onSelect(s.id);
             }}
             className="cursor-pointer outline-none"
           >
