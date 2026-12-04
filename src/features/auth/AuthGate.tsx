@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import RenewalBanner from '../../components/RenewalBanner';
 import { supabaseConfigurado } from '../../services/supabase';
 import AuthScreen from './AuthScreen';
 import BlockedScreen from './BlockedScreen';
@@ -29,7 +30,12 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         />
       );
     }
-    return <>{children}</>;
+    return (
+      <>
+        <RenewalBanner profile={auth.profile} adminWhatsapp={auth.adminWhatsapp} />
+        {children}
+      </>
+    );
   }
   return <PendingScreen email={auth.profile?.email ?? null} status={status} onRefresh={auth.refresh} />;
 }

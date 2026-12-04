@@ -22,6 +22,7 @@ export interface AuthState {
   recovery: boolean;
   profile: Profile | null;
   guard: GuardResult | null;
+  adminWhatsapp: string;
   refresh: () => void;
   endRecovery: () => void;
 }
@@ -32,6 +33,7 @@ export function useAuth(): AuthState {
   const [recovery, setRecovery] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [guard, setGuard] = useState<GuardResult | null>(null);
+  const [adminWhatsapp, setAdminWhatsapp] = useState('');
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function useAuth(): AuthState {
         const settings = await authService.getSettings();
         const g = await offlineGuard.validateOnline(p, settings);
         if (!vivo) return;
+        setAdminWhatsapp(settings?.admin_whatsapp ?? '');
         setGuard(g);
       } else {
         setGuard(null);
@@ -106,5 +109,5 @@ export function useAuth(): AuthState {
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const endRecovery = useCallback(() => setRecovery(false), []);
 
-  return { loading, signedIn: userId !== null, recovery, profile, guard, refresh, endRecovery };
+  return { loading, signedIn: userId !== null, recovery, profile, guard, adminWhatsapp, refresh, endRecovery };
 }
