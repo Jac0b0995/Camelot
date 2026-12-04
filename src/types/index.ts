@@ -1,0 +1,28 @@
+export type KeyId =
+  | '1A' | '2A' | '3A' | '4A' | '5A' | '6A' | '7A' | '8A' | '9A' | '10A' | '11A' | '12A'
+  | '1B' | '2B' | '3B' | '4B' | '5B' | '6B' | '7B' | '8B' | '9B' | '10B' | '11B' | '12B';
+
+export type Mode = 'major' | 'minor';
+
+export type NotationMode = 'dual' | 'camelot' | 'openkey' | 'classic';
+
+export type PathType = 'up' | 'continue' | 'down' | 'jump';
+
+export interface KeyPath {
+  type: PathType;
+  to: KeyId;
+  label: string;
+  effect: string;
+}
+
+export interface KeyData {
+  id: KeyId; // Camelot (1A–12B)
+  mode: Mode; // B = mayor, A = menor
+  classicEn: string;
+  classicEs: string;
+  openKey: string; // 1d–12d (mayor), 1m–12m (menor)
+  accidentals: string; // alteraciones de la armadura
+  mood: string;
+  paths: Record<PathType, KeyPath>;
+  tips: string[];
+}
