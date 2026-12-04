@@ -1,14 +1,17 @@
 import { KEYS_BY_ID } from '../../data/keys24';
-import type { KeyId } from '../../types';
+import type { KeyId, NotationMode } from '../../types';
+import { formatKey } from '../notation';
 import { CENTER, R_INNER, SEGMENTS, WHEEL_SIZE } from './wheelGeometry';
 
 interface Props {
   active: KeyId;
   onSelect: (id: KeyId) => void;
+  mode: NotationMode;
 }
 
-export default function Wheel({ active, onSelect }: Props) {
+export default function Wheel({ active, onSelect, mode }: Props) {
   const current = KEYS_BY_ID[active];
+  const center = formatKey(current, mode);
 
   return (
     <svg
@@ -21,6 +24,7 @@ export default function Wheel({ active, onSelect }: Props) {
         const key = KEYS_BY_ID[s.id];
         const isActive = s.id === active;
         const isMajor = key.mode === 'major';
+        const label = formatKey(key, mode);
         return (
           <g
             key={s.id}
@@ -50,16 +54,18 @@ export default function Wheel({ active, onSelect }: Props) {
               textAnchor="middle"
               className={`pointer-events-none text-[13px] font-bold ${isActive ? 'fill-slate-900' : 'fill-white'}`}
             >
-              {key.id}
+              {label.primary}
             </text>
-            <text
-              x={s.label.x}
-              y={s.label.y + 11}
-              textAnchor="middle"
-              className={`pointer-events-none text-[10px] ${isActive ? 'fill-slate-800' : 'fill-slate-300'}`}
-            >
-              {key.openKey}
-            </text>
+            {label.secondary && (
+              <text
+                x={s.label.x}
+                y={s.label.y + 11}
+                textAnchor="middle"
+                className={`pointer-events-none text-[10px] ${isActive ? 'fill-slate-800' : 'fill-slate-300'}`}
+              >
+                {label.secondary}
+              </text>
+            )}
           </g>
         );
       })}
@@ -70,10 +76,10 @@ export default function Wheel({ active, onSelect }: Props) {
         textAnchor="middle"
         className="fill-amber-400 text-[34px] font-extrabold"
       >
-        {current.id}
+        {center.primary}
       </text>
       <text x={CENTER} y={CENTER + 24} textAnchor="middle" className="fill-slate-300 text-[12px]">
-        {current.openKey} · {current.classicEs}
+        {mode === 'dual' ? `${current.openKey} · ${current.classicEs}` : center.secondary}
       </text>
     </svg>
   );

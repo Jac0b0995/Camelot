@@ -1,9 +1,11 @@
 import { KEYS_BY_ID } from '../../data/keys24';
-import type { KeyId, PathType } from '../../types';
+import type { KeyId, NotationMode, PathType } from '../../types';
+import { formatKey } from '../notation';
 
 interface Props {
   active: KeyId;
   onSelect: (id: KeyId) => void;
+  mode: NotationMode;
 }
 
 const PATH_ORDER: { type: PathType; icon: string }[] = [
@@ -13,8 +15,9 @@ const PATH_ORDER: { type: PathType; icon: string }[] = [
   { type: 'jump', icon: '⚡' },
 ];
 
-export default function ActiveKeyCard({ active, onSelect }: Props) {
+export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
   const key = KEYS_BY_ID[active];
+  const head = formatKey(key, mode);
 
   return (
     <section
@@ -23,12 +26,14 @@ export default function ActiveKeyCard({ active, onSelect }: Props) {
     >
       <header className="mb-3">
         <div className="flex items-baseline gap-3">
-          <h2 className="text-4xl font-extrabold text-amber-400">{key.id}</h2>
-          <span className="text-lg text-slate-300">{key.openKey}</span>
+          <h2 className="text-4xl font-extrabold text-amber-400">{head.primary}</h2>
+          <span className="text-lg text-slate-300">{head.secondary}</span>
         </div>
-        <p className="text-sm text-slate-300">
-          {key.classicEs} · {key.classicEn}
-        </p>
+        {mode === 'dual' && (
+          <p className="text-sm text-slate-300">
+            {key.classicEs} · {key.classicEn}
+          </p>
+        )}
         <p className="text-xs text-slate-400">
           {key.accidentals} · {key.mood}
         </p>
@@ -47,7 +52,7 @@ export default function ActiveKeyCard({ active, onSelect }: Props) {
               <span className="block text-xs text-slate-300">
                 {icon} {p.label}
               </span>
-              <span className="block text-xl font-bold text-amber-400">{p.to}</span>
+              <span className="block text-xl font-bold text-amber-400">{formatKey(KEYS_BY_ID[p.to], mode).primary}</span>
               <span className="block text-xs text-slate-400">{p.effect}</span>
             </button>
           );
