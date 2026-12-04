@@ -26,3 +26,20 @@ export interface KeyData {
   paths: Record<PathType, KeyPath>;
   tips: string[];
 }
+
+export type Difficulty = 'easy' | 'medium' | 'hard';
+
+export interface ProgressionStep {
+  key: KeyId;
+  energy: number; // 1–10, para la curva de energía
+}
+
+export interface Progression {
+  id: string;
+  name: string;
+  description: string;
+  mood: string;
+  durationMin: number;
+  difficulty: Difficulty;
+  steps: ProgressionStep[];
+}
