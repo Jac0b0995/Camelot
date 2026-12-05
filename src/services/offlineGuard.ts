@@ -38,9 +38,11 @@ export const offlineGuard = {
     const wa = settings?.admin_whatsapp ?? DEFAULT_WA;
     const horas = settings?.offline_max_hours ?? 8;
     const local = getLocalDeviceId();
+    const esAdmin = profile.role === 'admin';
 
+    // Admin: acceso desde cualquier dispositivo; no se compara ni se registra device_id.
     let remoto = profile.device_id;
-    if (remoto === null) {
+    if (!esAdmin && remoto === null) {
       // Primer dispositivo: se registra (el trigger SQL lo permite solo si está aprobado).
       if (!supabase) return bloqueo('no_pass', wa);
       const { error } = await supabase
@@ -50,7 +52,7 @@ export const offlineGuard = {
       if (error) return bloqueo('device_mismatch', wa);
       remoto = local;
     }
-    if (remoto !== local) return bloqueo('device_mismatch', wa);
+    if (!esAdmin && remoto !== local) return bloqueo('device_mismatch', wa);
 
     const now = Date.now();
     storageService.set<OfflinePass>(PASS_KEY, {

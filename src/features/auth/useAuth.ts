@@ -39,11 +39,16 @@ export function useAuth(): AuthState {
   useEffect(() => {
     if (!supabaseConfigurado) return;
     let vivo = true;
-    authService.getSession().then((s) => {
-      if (!vivo) return;
-      setUserId(s?.user.id ?? null);
-      if (!s) setLoading(false);
-    });
+    authService
+      .getSession()
+      .then((s) => {
+        if (!vivo) return;
+        setUserId(s?.user.id ?? null);
+        if (!s) setLoading(false);
+      })
+      .catch(() => {
+        if (vivo) setLoading(false);
+      });
     const off = authService.onChange((s, rec) => {
       setUserId(s?.user.id ?? null);
       if (rec) setRecovery(true);
@@ -84,7 +89,9 @@ export function useAuth(): AuthState {
       }
       setProfile(p);
       setLoading(false);
-    })();
+    })().catch(() => {
+      if (vivo) setLoading(false);
+    });
     return () => {
       vivo = false;
     };

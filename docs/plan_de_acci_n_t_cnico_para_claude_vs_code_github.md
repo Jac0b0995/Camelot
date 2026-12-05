@@ -178,7 +178,7 @@ CREATE POLICY "Solo Admin edita configuracion"
   * Generación y validación estricta de `device_id` (Opción A: si no coincide con Supabase, bloquear y mostrar WhatsApp del Admin).
   * Pase local offline válido por **8 horas exactas** (`offline_max_hours`) + verificación anti-retroceso de reloj (`now >= last_seen_at`).
 - [ ] Implementar **Banner de Renovación (≤ 5 días)** para cuentas `Pago` con cuenta regresiva y enlace `https://wa.me/{admin_whatsapp}?text=...` prellenado con el correo del DJ.
-- [ ] Configurar `vite-plugin-pwa` (Manifest + Service Worker) para precachear toda la app y funcionar sin red.
+- [x] Configurar `vite-plugin-pwa` (Manifest + Service Worker) para precachear toda la app y funcionar sin red.
 
 ### Ola 4: Panel Admin, Progresiones y Despliegue Web
 - [ ] Construir **Panel Admin** (pestaña visible solo si `role === 'admin'`) con 3 listas separadas:
