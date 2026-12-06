@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authService } from '../../services/authService';
 import type { Profile } from '../../types';
-import { ETIQUETA, FILTROS, categoria, filtrarYOrdenar, formatoFecha, textoDias, type Categoria, type Filtro } from './adminList';
+import { ETIQUETA, FILTROS, accionesDisponibles, categoria, filtrarYOrdenar, formatoFecha, textoDias, vencimientoTrasAcreditar, type Accion, type Categoria, type Filtro } from './adminList';
 
 const COLOR: Record<Categoria, string> = {
   admin: 'bg-accent text-accent-ink',
@@ -12,12 +12,16 @@ const COLOR: Record<Categoria, string> = {
   suspended: 'bg-slate-600 text-white',
 };
 
-function Fila({ p, nowMs }: { p: Profile; nowMs: number }) {
+const BTN = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50';
+
+function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocupado: boolean; onAccion: (a: Accion) => void }) {
+  const [confirmando, setConfirmando] = useState(false);
   const cat = categoria(p, nowMs);
+  const acciones = accionesDisponibles(cat);
   const dias = textoDias(p, nowMs);
   const conFecha = cat === 'paid' || cat === 'expired';
   return (
-    <li className="flex flex-col gap-1 rounded-xl bg-surface p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+    <li className="flex flex-col gap-2 rounded-xl bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <p className="truncate font-semibold text-ink">{p.email}</p>
         <p className="text-xs text-ink-mute">
@@ -32,6 +36,51 @@ function Fila({ p, nowMs }: { p: Profile; nowMs: number }) {
         {dias && <span className="text-sm text-ink-body">{dias}</span>}
         {conFecha && <span className="text-xs text-ink-mute">Última acreditación: {formatoFecha(p.last_renewed_at)}</span>}
       </div>
+      {acciones.length > 0 && (
+        <div className="flex w-full flex-col gap-2 sm:basis-full">
+          {confirmando ? (
+            <div className="flex flex-col gap-2 rounded-lg bg-raised p-2 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-ink">
+                Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, nowMs)).toISOString())}</strong>
+              </p>
+              <div className="flex gap-2">
+                <button
+                  disabled={ocupado}
+                  onClick={() => {
+                    setConfirmando(false);
+                    onAccion('credit');
+                  }}
+                  className={`${BTN} flex-1 bg-emerald-600 text-white`}
+                >
+                  Confirmar
+                </button>
+                <button disabled={ocupado} onClick={() => setConfirmando(false)} className={`${BTN} flex-1 bg-surface text-ink-body`}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {acciones.includes('free') && (
+                <button disabled={ocupado} onClick={() => onAccion('free')} className={`${BTN} bg-raised text-ink-body`}>
+                  Asignar Free
+                </button>
+              )}
+              {acciones.includes('credit') && (
+                <button disabled={ocupado} onClick={() => setConfirmando(true)} className={`${BTN} bg-emerald-600 text-white`}>
+                  Acreditar +30 días
+                </button>
+              )}
+              {acciones.includes('suspend') && (
+                <button disabled={ocupado} onClick={() => onAccion('suspend')} className={`${BTN} bg-slate-600 text-white`}>
+                  Suspender
+                </button>
+              )}
+              {ocupado && <span className="self-center text-xs text-ink-mute">Guardando…</span>}
+            </div>
+          )}
+        </div>
+      )}
     </li>
   );
 }
@@ -42,21 +91,53 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
   const [error, setError] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [busqueda, setBusqueda] = useState('');
+  // Hora del servidor, renovada en cada carga (el Admin no tiene latido propio).
+  const [ahora, setAhora] = useState(nowMs);
+  const offsetRef = useRef(0);
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
-    const r = await authService.listProfiles();
-    setLista(r.profiles);
+  /** Trae cuentas y hora del servidor. Devuelve true si la lista se actualizó. */
+  const cargar = useCallback(async (): Promise<boolean> => {
+    const [r, offset] = await Promise.all([authService.listProfiles(), authService.getServerOffsetMs()]);
+    if (offset !== null) offsetRef.current = offset;
+    setAhora(Date.now() + offsetRef.current);
     setError(r.error);
+    if (!r.error) setLista(r.profiles);
     setCargando(false);
+    return !r.error;
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void cargar();
   }, [cargar]);
 
-  const visibles = useMemo(() => filtrarYOrdenar(lista, filtro, busqueda, nowMs), [lista, filtro, busqueda, nowMs]);
+  const actualizar = async () => {
+    setCargando(true);
+    setAviso(null);
+    const ok = await cargar();
+    if (ok) setAviso({ ok: true, texto: 'Lista actualizada.' });
+  };
+
+  const ejecutar = async (p: Profile, accion: Accion) => {
+    setOcupadoId(p.id);
+    setAviso(null);
+    const r =
+      accion === 'credit'
+        ? await authService.adminCredit30Days(p.id)
+        : await authService.adminSetAccess(p.id, accion === 'free' ? 'free' : 'suspended');
+    if (r.error) {
+      setAviso({ ok: false, texto: `No se pudo guardar (${p.email}): ${r.error} La fila quedó sin cambios.` });
+      setOcupadoId(null);
+      return;
+    }
+    const hecho = accion === 'credit' ? 'acreditados +30 días' : accion === 'free' ? 'cuenta asignada a Free' : 'cuenta suspendida';
+    const ok = await cargar();
+    setAviso({ ok: true, texto: `Listo (${p.email}): ${hecho}.${ok ? '' : ' No se pudo refrescar la lista; pulsa «Actualizar lista».'}` });
+    setOcupadoId(null);
+  };
+
+  const visibles = useMemo(() => filtrarYOrdenar(lista, filtro, busqueda, ahora), [lista, filtro, busqueda, ahora]);
 
   return (
     <section className="flex w-full max-w-3xl flex-col gap-3">
@@ -68,8 +149,8 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
           placeholder="Buscar por correo…"
           className="min-w-0 flex-1 rounded-xl bg-surface px-3 py-2 text-ink placeholder:text-ink-mute"
         />
-        <button onClick={() => void cargar()} className="rounded-xl bg-raised px-3 py-2 text-ink-body" aria-label="Recargar lista">
-          ↻
+        <button onClick={() => void actualizar()} disabled={cargando || ocupadoId !== null} className="rounded-xl bg-raised px-3 py-2 text-sm font-semibold text-ink-body disabled:opacity-50">
+          {cargando ? 'Actualizando…' : 'Actualizar lista'}
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -84,9 +165,14 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
           </button>
         ))}
       </div>
-      {cargando && <p className="text-ink-mute">Cargando cuentas…</p>}
+      {aviso && (
+        <p role="status" className={aviso.ok ? 'text-emerald-500' : 'text-red-500'}>
+          {aviso.texto}
+        </p>
+      )}
+      {cargando && lista.length === 0 && <p className="text-ink-mute">Cargando cuentas…</p>}
       {error && <p className="text-red-500">No se pudo cargar la lista: {error}</p>}
-      {!cargando && !error && (
+      {!(cargando && lista.length === 0) && (!error || lista.length > 0) && (
         <>
           <p className="text-xs text-ink-mute">{visibles.length} de {lista.length} cuentas</p>
           {visibles.length === 0 ? (
@@ -94,7 +180,7 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
           ) : (
             <ul className="flex flex-col gap-2">
               {visibles.map((p) => (
-                <Fila key={p.id} p={p} nowMs={nowMs} />
+                <Fila key={p.id} p={p} nowMs={ahora} ocupado={ocupadoId === p.id} onAccion={(a) => void ejecutar(p, a)} />
               ))}
             </ul>
           )}

@@ -65,6 +65,31 @@ export function filtrarYOrdenar(lista: Profile[], filtro: Filtro, busqueda: stri
     });
 }
 
+export type Accion = 'free' | 'credit' | 'suspend';
+
+/** Acciones visibles por fila. Admin: ninguna (solo lectura). */
+export function accionesDisponibles(cat: Categoria): Accion[] {
+  switch (cat) {
+    case 'admin':
+      return [];
+    case 'free':
+      return ['credit', 'suspend'];
+    case 'suspended':
+      return ['free', 'credit'];
+    default:
+      return ['free', 'credit', 'suspend'];
+  }
+}
+
+const MS_30_DIAS = 30 * 24 * 60 * 60 * 1000;
+
+/** Nuevo vencimiento (ms) tras acreditar: mismo cálculo que la RPC `admin_credit_30_days`. */
+export function vencimientoTrasAcreditar(p: Profile, nowMs: number): number {
+  const actual = p.membership_expires_at ? Date.parse(p.membership_expires_at) : NaN;
+  const base = p.access_status === 'paid' && Number.isFinite(actual) && actual > nowMs ? actual : nowMs;
+  return base + MS_30_DIAS;
+}
+
 export function formatoFecha(iso: string | null | undefined): string {
   const t = iso ? Date.parse(iso) : NaN;
   if (Number.isNaN(t)) return 'Sin acreditación registrada';

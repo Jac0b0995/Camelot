@@ -95,6 +95,32 @@ export const authService = {
     }
   },
 
+  /** Admin: pasa una cuenta a Free (sin vencimiento) o a Suspendida. No toca dispositivo ni `last_renewed_at`. */
+  async adminSetAccess(targetId: string, estado: 'free' | 'suspended'): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const cambios = estado === 'free' ? { access_status: 'free', membership_expires_at: null } : { access_status: 'suspended' };
+      const { data, error } = await supabase.from('profiles').update(cambios).eq('id', targetId).neq('role', 'admin').select('id');
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /** Admin: acredita +30 días con la RPC atómica de la migración 002 (hora del servidor). */
+  async adminCredit30Days(targetId: string): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const { error } = await supabase.rpc('admin_credit_30_days', { target_id: targetId });
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
   /**
    * Diferencia servidor − cliente en ms (RPC `server_now`, compensa la latencia).
    * Null si no hay conexión, la RPC no existe (migración 002 sin ejecutar) o falla.
