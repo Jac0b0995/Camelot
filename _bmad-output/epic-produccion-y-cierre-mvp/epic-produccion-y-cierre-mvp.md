@@ -14,6 +14,7 @@ companions:
 after: []
 refined: true
 risk: high
+status: done
 ---
 
 # Camelot v1.0.0 se sostiene en producción y el MVP queda cerrado

@@ -161,7 +161,7 @@ CREATE POLICY "Solo Admin edita configuracion"
 ### Ola 1: Fundación, Seguridad y Base Musical
 - [x] Inicializar proyecto con Vite (`react-ts`), instalar Tailwind CSS, `lucide-react`, `@supabase/supabase-js` y `vite-plugin-pwa`.
 - [x] Configurar variables de entorno en `.env.local` y `.env.example`.
-- [ ] Ejecutar el script SQL de la Sección 4 en Supabase y promover manualmente la cuenta del dueño a `role = 'admin'`.
+- [x] Ejecutar el script SQL de la Sección 4 en Supabase y promover manualmente la cuenta del dueño a `role = 'admin'`. (ejecutado en v1.0.0)
 - [x] Crear `src/services/storageService.ts` (interfaz limpia `get`, `set`, `remove`).
 - [x] Crear `src/data/keys24.ts` con las **24 tonalidades exactas** (Camelot `1A–12B`, Clásica EN/ES, Open Key, alteraciones, *mood*, 4 caminos armónicos verificados sin contradicciones y tips de mezcla/EQ).
 - [x] Crear `src/data/progressions.ts` con las **8 progresiones** usando exclusivamente IDs válidos de `keys24.ts`.
@@ -173,19 +173,19 @@ CREATE POLICY "Solo Admin edita configuracion"
 - [x] Implementar **Modo Oscuro / Modo Claro** persistente vía `storageService.ts`.
 
 ### Ola 3: Identidad, Dispositivo Único y Offline (8 horas)
-- [ ] Construir pantallas de Auth: Login/Registro (Google OAuth + Correo/Contraseña), recuperación de clave y pantalla **`Pendiente de activación`**.
-- [ ] Implementar `src/services/offlineGuard.ts`:
+- [x] Construir pantallas de Auth: Login/Registro (Google OAuth + Correo/Contraseña), recuperación de clave y pantalla **`Pendiente de activación`**. (Correo/Contraseña hecho; Google OAuth → Epic 3, RF-01)
+- [x] Implementar `src/services/offlineGuard.ts`:
   * Generación y validación estricta de `device_id` (Opción A: si no coincide con Supabase, bloquear y mostrar WhatsApp del Admin).
   * Pase local offline válido por **8 horas exactas** (`offline_max_hours`) + verificación anti-retroceso de reloj (`now >= last_seen_at`).
-- [ ] Implementar **Banner de Renovación (≤ 5 días)** para cuentas `Pago` con cuenta regresiva y enlace `https://wa.me/{admin_whatsapp}?text=...` prellenado con el correo del DJ.
+- [x] Implementar **Banner de Renovación (≤ 5 días)** para cuentas `Pago` con cuenta regresiva y enlace `https://wa.me/{admin_whatsapp}?text=...` prellenado con el correo del DJ.
 - [x] Configurar `vite-plugin-pwa` (Manifest + Service Worker) para precachear toda la app y funcionar sin red.
 
 ### Ola 4: Panel Admin, Progresiones y Despliegue Web
-- [ ] Construir **Panel Admin** (pestaña visible solo si `role === 'admin'`) con 3 listas separadas:
+- [x] Construir **Panel Admin** (pestaña visible solo si `role === 'admin'`) con 3 listas separadas:
   1. **`Pendientes`:** Botones `Activar Pago (1 mes)` y `Asignar Free`.
   2. **`Pagos`:** Ordenados por vencimiento próximo, con semáforo visual, botón `Renovar +1 mes`, `Resetear dispositivo` y `Suspender`.
   3. **`Free`:** Lista independiente con `Resetear dispositivo`, `Pasar a Pago` y `Suspender`.
-- [ ] Añadir sección editable de `admin_whatsapp` en Panel Admin.
-- [ ] Construir módulo de **8 Progresiones** con filtros, curva de energía SVG (Dark/Light) y salto directo a la Rueda.
-- [ ] Construir vista **Perfil del DJ** (plan, vencimiento, dispositivo vinculado, botón WhatsApp y Cerrar sesión).
-- [ ] Conectar repositorio de GitHub a **Cloudflare Pages**, probar en Android/iOS en modo avión y documentar `README.md`.
+- [x] Añadir sección editable de `admin_whatsapp` en Panel Admin.
+- [x] Construir módulo de **8 Progresiones** con filtros, curva de energía SVG (Dark/Light) y salto directo a la Rueda.
+- [x] Construir vista **Perfil del DJ** (plan, vencimiento, dispositivo vinculado, botón WhatsApp y Cerrar sesión).
+- [x] Conectar repositorio de GitHub a **Cloudflare Pages**, probar en Android/iOS en modo avión y documentar `README.md`. (Workers + GitHub Actions, ver `docs/release-v1.0.0-cicd.md`; offline validado en iOS)

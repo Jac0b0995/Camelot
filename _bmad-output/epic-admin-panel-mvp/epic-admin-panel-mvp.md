@@ -13,6 +13,7 @@ companions:
 after: []
 refined: true
 risk: high
+status: done
 ---
 
 # El Admin gestiona cuentas desde la app y cada tipo de cuenta recibe sus reglas de acceso
