@@ -65,20 +65,24 @@ export function filtrarYOrdenar(lista: Profile[], filtro: Filtro, busqueda: stri
     });
 }
 
-export type Accion = 'free' | 'credit' | 'suspend';
+export type Accion = 'free' | 'credit' | 'suspend' | 'reset';
 
-/** Acciones visibles por fila. Admin: ninguna (solo lectura). */
-export function accionesDisponibles(cat: Categoria): Accion[] {
+/** Acciones visibles por fila. Admin: ninguna (solo lectura). `reset` solo con dispositivo vinculado. */
+export function accionesDisponibles(cat: Categoria, tieneDispositivo = false): Accion[] {
+  let acciones: Accion[];
   switch (cat) {
     case 'admin':
       return [];
     case 'free':
-      return ['credit', 'suspend'];
+      acciones = ['credit', 'suspend'];
+      break;
     case 'suspended':
-      return ['free', 'credit'];
+      acciones = ['free', 'credit'];
+      break;
     default:
-      return ['free', 'credit', 'suspend'];
+      acciones = ['free', 'credit', 'suspend'];
   }
+  return tieneDispositivo ? [...acciones, 'reset'] : acciones;
 }
 
 const MS_30_DIAS = 30 * 24 * 60 * 60 * 1000;

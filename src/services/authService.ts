@@ -109,6 +109,24 @@ export const authService = {
     }
   },
 
+  /** Admin: desvincula el dispositivo. Limpia SOLO `device_id` y `device_label`; no toca estado, vencimiento ni acreditación. */
+  async adminResetDevice(targetId: string): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ device_id: null, device_label: null })
+        .eq('id', targetId)
+        .neq('role', 'admin')
+        .select('id');
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
   /** Admin: acredita +30 días con la RPC atómica de la migración 002 (hora del servidor). */
   async adminCredit30Days(targetId: string): Promise<{ error: string | null }> {
     if (!supabase) return { error: NO_CONFIG };

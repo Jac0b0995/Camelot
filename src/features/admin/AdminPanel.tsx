@@ -15,9 +15,9 @@ const COLOR: Record<Categoria, string> = {
 const BTN = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50';
 
 function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocupado: boolean; onAccion: (a: Accion) => void }) {
-  const [confirmando, setConfirmando] = useState(false);
+  const [confirmando, setConfirmando] = useState<'credit' | 'reset' | null>(null);
   const cat = categoria(p, nowMs);
-  const acciones = accionesDisponibles(cat);
+  const acciones = accionesDisponibles(cat, p.device_id !== null);
   const dias = textoDias(p, nowMs);
   const conFecha = cat === 'paid' || cat === 'expired';
   return (
@@ -41,20 +41,27 @@ function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocup
           {confirmando ? (
             <div className="flex flex-col gap-2 rounded-lg bg-raised p-2 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-ink">
-                Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, nowMs)).toISOString())}</strong>
+                {confirmando === 'credit' ? (
+                  <>
+                    Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, nowMs)).toISOString())}</strong>
+                  </>
+                ) : (
+                  <>Se desvinculará el equipo actual. Días, estado y acreditación no cambian.</>
+                )}
               </p>
               <div className="flex gap-2">
                 <button
                   disabled={ocupado}
                   onClick={() => {
-                    setConfirmando(false);
-                    onAccion('credit');
+                    const a = confirmando;
+                    setConfirmando(null);
+                    onAccion(a === 'reset' ? 'reset' : 'credit');
                   }}
-                  className={`${BTN} flex-1 bg-emerald-600 text-white`}
+                  className={`${BTN} flex-1 ${confirmando === 'reset' ? 'bg-red-600' : 'bg-emerald-600'} text-white`}
                 >
                   Confirmar
                 </button>
-                <button disabled={ocupado} onClick={() => setConfirmando(false)} className={`${BTN} flex-1 bg-surface text-ink-body`}>
+                <button disabled={ocupado} onClick={() => setConfirmando(null)} className={`${BTN} flex-1 bg-surface text-ink-body`}>
                   Cancelar
                 </button>
               </div>
@@ -67,13 +74,18 @@ function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocup
                 </button>
               )}
               {acciones.includes('credit') && (
-                <button disabled={ocupado} onClick={() => setConfirmando(true)} className={`${BTN} bg-emerald-600 text-white`}>
+                <button disabled={ocupado} onClick={() => setConfirmando('credit')} className={`${BTN} bg-emerald-600 text-white`}>
                   Acreditar +30 días
                 </button>
               )}
               {acciones.includes('suspend') && (
                 <button disabled={ocupado} onClick={() => onAccion('suspend')} className={`${BTN} bg-slate-600 text-white`}>
                   Suspender
+                </button>
+              )}
+              {acciones.includes('reset') && (
+                <button disabled={ocupado} onClick={() => setConfirmando('reset')} className={`${BTN} bg-raised text-ink-body`}>
+                  Resetear dispositivo
                 </button>
               )}
               {ocupado && <span className="self-center text-xs text-ink-mute">Guardando…</span>}
@@ -125,13 +137,15 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
     const r =
       accion === 'credit'
         ? await authService.adminCredit30Days(p.id)
-        : await authService.adminSetAccess(p.id, accion === 'free' ? 'free' : 'suspended');
+        : accion === 'reset'
+          ? await authService.adminResetDevice(p.id)
+          : await authService.adminSetAccess(p.id, accion === 'free' ? 'free' : 'suspended');
     if (r.error) {
       setAviso({ ok: false, texto: `No se pudo guardar (${p.email}): ${r.error} La fila quedó sin cambios.` });
       setOcupadoId(null);
       return;
     }
-    const hecho = accion === 'credit' ? 'acreditados +30 días' : accion === 'free' ? 'cuenta asignada a Free' : 'cuenta suspendida';
+    const hecho = accion === 'reset' ? 'dispositivo desvinculado; la cuenta ya puede vincular un equipo nuevo' : accion === 'credit' ? 'acreditados +30 días' : accion === 'free' ? 'cuenta asignada a Free' : 'cuenta suspendida';
     const ok = await cargar();
     setAviso({ ok: true, texto: `Listo (${p.email}): ${hecho}.${ok ? '' : ' No se pudo refrescar la lista; pulsa «Actualizar lista».'}` });
     setOcupadoId(null);
