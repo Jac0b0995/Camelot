@@ -126,4 +126,4 @@ Frente a softwares mecánicos (Rekordbox/Serato), webs dependientes de internet 
 ## 6. Bibliografía y Fuentes para Enriquecer el Contenido
 * **Mezcla Armónica y Cabina:** *Harmonic Mixing Guide* (Mixed In Key / Yakov Vorobyev), *How to DJ Right* (Frank Broughton & Bill Brewster), *Rock the Dancefloor!* (Phil Morse).
 * **Teoría Musical Electrónica:** *Music Theory for Computer Musicians* (Michael Hewitt), *Music Theory for Electronic Music Producers* (J. Anthony Allen), *The Secrets of Dance Music Production* (Attack Magazine).
-* **Psicoacústica y Carácter Tonal:** *A History of Key Characteristics* (Rita Steblin / Christian Schubart) + criterio de club del **Sub-bass Sweet Spot (41–55 Hz: Em, Fm, F#m, Gm)**.
+* **Psicoacústica y Carácter Tonal:** *A History of Key Characteristics* (Rita Steblin / Christian Schubart) + criterio de club del **Sub-bass Sweet Spot (41–55 Hz: Em, Fm, F#m, Gm)**.   
