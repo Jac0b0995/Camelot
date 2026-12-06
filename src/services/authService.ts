@@ -81,6 +81,20 @@ export const authService = {
     }
   },
 
+  /** Lista de cuentas para el Panel Admin (RLS: solo el admin ve todas). */
+  async listProfiles(): Promise<{ profiles: Profile[]; error: string | null }> {
+    if (!supabase) return { profiles: [], error: NO_CONFIG };
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,email,role,access_status,device_id,device_label,membership_expires_at,last_renewed_at');
+      if (error) return { profiles: [], error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      return { profiles: (data as Profile[] | null) ?? [], error: null };
+    } catch {
+      return { profiles: [], error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
   /**
    * Diferencia servidor − cliente en ms (RPC `server_now`, compensa la latencia).
    * Null si no hay conexión, la RPC no existe (migración 002 sin ejecutar) o falla.

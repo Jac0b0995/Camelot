@@ -10,10 +10,18 @@ import ResetPasswordScreen from './ResetPasswordScreen';
 import { useAuth } from './useAuth';
 
 /** Decide quién entra según rol, estado y vencimiento. Sin Supabase configurado, deja pasar. */
-export default function AuthGate({ children }: { children: ReactNode }) {
-  const auth = useAuth();
+export interface GateContext {
+  isAdmin: boolean;
+  nowMs: number;
+}
 
-  if (!supabaseConfigurado) return <>{children}</>;
+type Children = ReactNode | ((ctx: GateContext) => ReactNode);
+
+export default function AuthGate({ children }: { children: Children }) {
+  const auth = useAuth();
+  const render = (isAdmin: boolean) => (typeof children === 'function' ? children({ isAdmin, nowMs: auth.nowMs }) : children);
+
+  if (!supabaseConfigurado) return <>{render(false)}</>;
   if (auth.loading) {
     return <main className="flex min-h-screen items-center justify-center bg-app text-ink-mute">Cargando…</main>;
   }
@@ -22,7 +30,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const { profile } = auth;
   // El Admin entra siempre: sin banner, sin pantallas de bloqueo.
-  if (profile?.role === 'admin') return <>{children}</>;
+  if (profile?.role === 'admin') return <>{render(true)}</>;
 
   const email = profile?.email || null;
   const decision = profile ? evaluateAccess(profile, auth.nowMs) : 'pending';
@@ -52,7 +60,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   return (
     <>
       <RenewalBanner profile={profile} adminWhatsapp={auth.adminWhatsapp} nowMs={auth.nowMs} />
-      {children}
+      {render(false)}
     </>
   );
 }

@@ -54,6 +54,7 @@ export interface Profile {
   role: 'user' | 'admin';
   access_status: AccessStatus;
   device_id: string | null;
+  device_label?: string | null;
   membership_expires_at: string | null;
   last_renewed_at?: string | null;
 }

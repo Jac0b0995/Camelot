@@ -3,6 +3,7 @@ import ActiveKeyCard from './components/card/ActiveKeyCard'
 import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
+import AdminPanel from './features/admin/AdminPanel'
 import AuthGate from './features/auth/AuthGate'
 import { storageService } from './services/storageService'
 import type { KeyId, NotationMode, Theme } from './types'
@@ -20,7 +21,9 @@ function loadTheme(): Theme {
   return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-function Main() {
+function Main({ isAdmin, nowMs }: { isAdmin: boolean; nowMs: number }) {
+  const [view, setView] = useState<'wheel' | 'admin'>('wheel')
+  const showAdmin = isAdmin && view === 'admin'
   const [active, setActive] = useState<KeyId>('8B')
   const [mode, setMode] = useState<NotationMode>(loadMode)
 
@@ -51,19 +54,35 @@ function Main() {
         </div>
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </div>
-      <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
-        <Wheel active={active} onSelect={setActive} mode={mode} />
-        <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
-      </div>
+      {isAdmin && (
+        <nav className="flex w-full max-w-3xl gap-2" aria-label="Vistas">
+          {(['wheel', 'admin'] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              aria-pressed={view === v}
+              className={`flex-1 rounded-xl px-3 py-2 font-semibold ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
+            >
+              {v === 'wheel' ? 'Rueda' : 'Admin'}
+            </button>
+          ))}
+        </nav>
+      )}
+      {showAdmin ? (
+        <AdminPanel nowMs={nowMs} />
+      ) : (
+        <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
+          <Wheel active={active} onSelect={setActive} mode={mode} />
+          <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
+        </div>
+      )}
     </main>
   )
 }
 
 function App() {
   return (
-    <AuthGate>
-      <Main />
-    </AuthGate>
+    <AuthGate>{({ isAdmin, nowMs }) => <Main isAdmin={isAdmin} nowMs={nowMs} />}</AuthGate>
   )
 }
 
