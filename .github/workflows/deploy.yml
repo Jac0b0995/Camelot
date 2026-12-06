@@ -26,39 +26,24 @@ jobs:
       - name: Descargar codigo del repositorio
         uses: actions/checkout@v4
 
-      - name: Instalar Node.js 20
+      - name: Instalar Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
 
       - name: Instalar librerias (reproducible)
         run: npm ci
 
-      # Gate pre-deploy (INV-6): solo muestra codigos HTTP; nunca imprime URL ni clave.
+      # Gate pre-deploy (INV-6): scripts/check-env.mjs es la fuente unica; nunca imprime valores.
       - name: Validar secretos de Supabase
         env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
-          echo "::add-mask::${SUPABASE_URL}"
-          echo "::add-mask::${SUPABASE_KEY}"
-          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_KEY}" ]; then
-            echo "::error::Falta VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en los secretos del repositorio"
-            exit 1
-          fi
-          node -e '
-            const u = process.env.SUPABASE_URL, k = process.env.SUPABASE_KEY;
-            const fail = (m) => { console.log("::error::" + m); process.exit(1); };
-            if (/\s/.test(u)) fail("VITE_SUPABASE_URL contiene espacios o saltos de linea");
-            if (/\s/.test(k)) fail("VITE_SUPABASE_ANON_KEY contiene espacios o saltos de linea");
-            if (!/^https:\/\/[^\/]+$/.test(u)) fail("VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co sin barra final");
-            if (k.startsWith("sb_secret_")) fail("VITE_SUPABASE_ANON_KEY es una clave secreta (sb_secret_): usa la publishable");
-            try {
-              const role = JSON.parse(Buffer.from(k.split(".")[1] || "", "base64url").toString()).role;
-              if (role === "service_role") fail("VITE_SUPABASE_ANON_KEY es service_role: usa la anon/publishable");
-            } catch (_) { /* no es JWT (sb_publishable_): correcto */ }
-          '
+          node scripts/check-env.mjs --require
           code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 --retry-delay 5 \
             -H "apikey: ${SUPABASE_KEY}" \
             "${SUPABASE_URL}/auth/v1/settings" 2>/dev/null) || code=000   # stderr oculto: curl citaria el host del proyecto
@@ -90,3 +75,49 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx --yes wrangler@4 deploy --name camelot-pwa --assets=./dist --compatibility-date=2026-12-05
+
+      # Smoke test post-deploy (INV-6, INV-7): solo codigos HTTP y mensajes fijos.
+      - name: Smoke test post-deploy
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          echo "::add-mask::${VITE_SUPABASE_URL}"
+          SITE="https://camelot-pwa.andres9montero9.workers.dev"
+          code_of() { curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$1" 2>/dev/null || echo 000; }
+          expected=$(grep -o 'assets/index-[^"]*\.js' dist/index.html | head -n1)
+          [ -n "${expected}" ] || { echo "::error::dist/index.html no referencia un bundle index-*.js"; exit 1; }
+          ok=0
+          for i in 1 2 3 4 5; do
+            echo "Intento ${i}/5"
+            fails=0
+            for path in / /sw.js; do
+              c=$(code_of "${SITE}${path}")
+              echo "GET ${path} -> HTTP ${c}"
+              [ "${c}" = "200" ] || fails=1
+            done
+            if [ -f dist/manifest.webmanifest ]; then
+              c=$(code_of "${SITE}/manifest.webmanifest")
+              echo "GET /manifest.webmanifest -> HTTP ${c}"
+              [ "${c}" = "200" ] || fails=1
+            fi
+            live=$(curl -s --max-time 30 "${SITE}/" 2>/dev/null | grep -o 'assets/index-[^"]*\.js' | head -n1)
+            if [ "${live}" = "${expected}" ]; then
+              echo "Bundle vivo coincide con el recien compilado"
+            else
+              echo "Bundle vivo distinto al compilado (aun propagando)"; fails=1
+            fi
+            if [ "${fails}" = "0" ]; then
+              if curl -s --max-time 60 "${SITE}/${live}" 2>/dev/null | grep -qF -- "${VITE_SUPABASE_URL}"; then
+                echo "El bundle vivo contiene la configuracion de Supabase"
+                ok=1; break
+              else
+                echo "El bundle vivo NO contiene la URL de Supabase"
+              fi
+            fi
+            [ "${i}" = "5" ] || sleep 10
+          done
+          if [ "${ok}" != "1" ]; then
+            echo "::error::Smoke test post-deploy fallo tras 5 intentos"
+            exit 1
+          fi
+          echo "Smoke test OK"
