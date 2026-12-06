@@ -12,6 +12,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",
+    "check:invariants": "node scripts/check-invariants.mjs",
+    "verify": "node scripts/verify.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

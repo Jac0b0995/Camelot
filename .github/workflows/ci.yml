@@ -41,3 +41,6 @@ jobs:
 
       - name: Build (sin secretos)
         run: npm run build
+
+      - name: Invariantes del proyecto
+        run: npm run check:invariants
