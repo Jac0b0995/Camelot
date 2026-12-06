@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ActiveKeyCard from './components/card/ActiveKeyCard'
+import UpdateBanner from './components/UpdateBanner'
 import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
@@ -83,7 +84,10 @@ function Main({ isAdmin, nowMs }: { isAdmin: boolean; nowMs: number }) {
 
 function App() {
   return (
-    <AuthGate>{({ isAdmin, nowMs }) => <Main isAdmin={isAdmin} nowMs={nowMs} />}</AuthGate>
+    <>
+      <UpdateBanner />
+      <AuthGate>{({ isAdmin, nowMs }) => <Main isAdmin={isAdmin} nowMs={nowMs} />}</AuthGate>
+    </>
   )
 }
 
