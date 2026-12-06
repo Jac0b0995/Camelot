@@ -4,14 +4,11 @@ import { evaluateAccess } from '../../services/accessPolicy';
 import { offlineGuard } from '../../services/offlineGuard';
 import { supabaseConfigurado } from '../../services/supabase';
 import type { GuardResult, Profile } from '../../types';
+import { decidirLatido, estadoTrasSignOut, resolverCargaOffline } from './authTransitions';
 
 const HEARTBEAT_MS = 60_000;
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** Perfil mínimo cuando no hay pase: sin pase válido el guard bloquea con `no_pass`. */
-function perfilVacio(id: string): Profile {
-  return { id, email: '', role: 'user', access_status: 'free', device_id: null, membership_expires_at: null };
-}
 
 export interface AuthState {
   loading: boolean;
@@ -74,12 +71,13 @@ export function useAuth(): AuthState {
       setUserId(id);
       if (rec) setRecovery(true);
       if (!s) {
-        setProfile(null);
-        setGuard(null);
-        setAdminWhatsapp('');
-        setOffsetMs(0);
-        setRecovery(false);
-        setLoading(false);
+        const limpio = estadoTrasSignOut();
+        setProfile(limpio.profile);
+        setGuard(limpio.guard);
+        setAdminWhatsapp(limpio.adminWhatsapp);
+        setOffsetMs(limpio.offsetMs);
+        setRecovery(limpio.recovery);
+        setLoading(limpio.loading);
       }
     });
     return () => {
@@ -99,12 +97,18 @@ export function useAuth(): AuthState {
         // Sin conexión (o lectura fallida 401/403/5xx, que NO prueba que el perfil no exista):
         // solo el pase local decide; no se borra el pase ni se muestra «pendiente». (rol, estado y vencimiento salen del pase).
         const g = offlineGuard.validateOffline(userId);
-        const info = offlineGuard.getPassInfo(userId);
+        const res = resolverCargaOffline({
+          offline,
+          error: falloLectura,
+          passInfo: offlineGuard.getPassInfo(userId),
+          userId,
+        });
+        if (!res) return;
         setGuard(g);
-        setProfile(info?.profile ?? perfilVacio(userId));
-        setOffsetMs(info?.offsetMs ?? 0);
-        setAdminWhatsapp(info?.adminWhatsapp ?? '');
-        setNowMs(Date.now() + (info?.offsetMs ?? 0));
+        setProfile(res.profile);
+        setOffsetMs(res.offsetMs);
+        setAdminWhatsapp(res.adminWhatsapp);
+        setNowMs(Date.now() + res.offsetMs);
         setLoading(false);
         return;
       }
@@ -163,21 +167,23 @@ export function useAuth(): AuthState {
       setProfile(r.profile);
       setOffsetMs(offset);
       setNowMs(ahora);
-      if (permitiaAntes && decision !== 'allow') {
+      const guardOk = guardRef.current?.ok === true;
+      const accion = decidirLatido({
+        permitiaAntes,
+        decision,
+        guardOk,
+        mismatch: decision === 'allow' && guardOk && offlineGuard.deviceMismatch(r.profile.device_id),
+      });
+      if (accion === 'limpiar') {
         offlineGuard.clearPass();
         setGuard(null);
-        return;
-      }
-      if (!permitiaAntes && decision === 'allow') {
+      } else if (accion === 'revincular') {
         setTick((t) => t + 1); // flujo completo: único que puede vincular dispositivo
-        return;
-      }
-      if (decision !== 'allow' || !guardRef.current?.ok) return;
-      if (offlineGuard.deviceMismatch(r.profile.device_id)) {
+      } else if (accion === 'mismatch') {
         setGuard({ ok: false, reason: 'device_mismatch', adminWhatsapp: waRef.current });
-        return;
+      } else if (accion === 'renovar') {
+        offlineGuard.renewPass(r.profile, offset);
       }
-      offlineGuard.renewPass(r.profile, offset);
     };
     const id = window.setInterval(() => void latir().catch(() => {}), HEARTBEAT_MS);
     return () => {
