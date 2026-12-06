@@ -4,7 +4,7 @@ title: "Diseño técnico — Panel Admin MVP y reglas de acceso por tipo de cuen
 epic: epic-admin-panel-mvp
 author: Winston (System Architect)
 date: 2026-12-05
-status: propuesto — pendiente de visto bueno del dueño antes de `bmad-build` S1
+status: implementado — v1.0.0 en producción (2026-12-06)
 sources:
   - _bmad-output/epic-admin-panel-mvp/epic-admin-panel-mvp.md
   - _bmad-output/epic-admin-panel-mvp/tickets/story-s1..s4
@@ -288,3 +288,23 @@ Notas: «hoy» significa «en menos de 24 h», no «antes de medianoche». Con `
 1. Aprobar la ampliación de `002` a 2 funciones (§1) — recomendado.
 2. Aprobar que el latido renueve el pase en línea (§0.4/§2.4) — recomendado; cambia levemente el significado de «8 h» a «8 h desde la última validación en línea».
 3. Confirmar que `paid` sin vencimiento quede bloqueada (§2.6).
+
+## 8. Decisiones finales de producción (v1.0.0, 2026-12-06)
+
+Las 3 decisiones abiertas de §7 se aprobaron e implementaron (002 con 2 funciones, latido que renueva el pase, `paid` sin vencimiento bloqueada).
+
+- **Hosting — Cloudflare Workers con Static Assets**, integración Git del dashboard, rama `main`. Build `npm run build`, salida `dist`, `NODE_VERSION=22`. `public/_redirects` (`/* /index.html 200`) asegura el fallback SPA. No hay `wrangler.jsonc` en el repo: la configuración vive en el dashboard (ver `deferred-work.md`). URL: `https://camelot-pwa.andres9montero9.workers.dev`.
+- **Correo — Supabase Auth con Custom SMTP (Gmail)** y plantilla en español. Configurado solo en el dashboard de Supabase (no versionado). `redirectTo` usa `window.location.origin`; el Site URL y los Redirect URLs de Supabase deben incluir la URL de producción.
+- **Reloj — `server_now()` (RPC, `clock_timestamp()`)**, solo `authenticated`. Es la fuente de hora para vencimientos y acreditaciones; `admin_credit_30_days` usa su propio `clock_timestamp()` en el servidor (atómica, +720 h, valida `is_admin()`, `SET search_path = public`).
+- **PWA offline** — `vite-plugin-pwa` con `registerType: 'autoUpdate'`, precache de toda la app, `navigateFallback: index.html`, Supabase siempre `NetworkOnly`. Pase offline de 8 h desde la última validación en línea; `navigator.storage.persist()` para que iOS no borre `localStorage`. Limitación conocida: sin chequeo periódico de actualización (ver deuda).
+- **Versión visible** — `package.json` → `define __APP_VERSION__` → pie «Camelot vX.Y.Z» (soporte).
+- **Seguridad de datos** — RLS en `profiles`/`app_settings`; trigger `protect_profile_columns` bloquea `role`, `access_status`, fechas y `last_renewed_at` para no-admins; el usuario solo vincula `device_id` una vez y si está aprobado.
+
+### Bootstrap del primer Admin (manual, una sola vez)
+Tras ejecutar `001` y `002` y registrar la cuenta del dueño en la app, en el SQL Editor de Supabase (sin sesión, el trigger de protección lo permite):
+
+```sql
+update public.profiles set role = 'admin' where email = '<correo-del-dueño>';
+```
+
+Luego revisar `app_settings.admin_whatsapp` (el valor por defecto `+573000000000` es un marcador). No se versiona como migración para no interferir con futuras migraciones.

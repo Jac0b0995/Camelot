@@ -2,9 +2,12 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json' with { type: 'json' }
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Versión visible en la UI (soporte)
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // Permite abrir dev/preview desde el celular en la misma red Wi-Fi
   server: { host: true },
   preview: { host: true },

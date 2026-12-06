@@ -76,6 +76,7 @@ function Main({ isAdmin, nowMs }: { isAdmin: boolean; nowMs: number }) {
           <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
         </div>
       )}
+      <p className="mt-auto text-xs text-ink-mute">Camelot v{__APP_VERSION__}</p>
     </main>
   )
 }

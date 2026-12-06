@@ -1,75 +1,27 @@
-# React + TypeScript + Vite
+# Camelot
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+PWA para DJs: rueda armónica y progresiones, con acceso por cuenta (Supabase Auth) y panel Admin. Funciona sin conexión una vez instalada.
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+cp .env.example .env.local   # completa las 2 variables
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Variables (`VITE_*`): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Nunca uses la `service_role` en el front.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Scripts
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+- `npm run build` — typecheck + build de producción (`dist/`).
+- `npm run lint` — ESLint.
+- `npm run preview` — sirve `dist/` localmente.
 
-```
+## Base de datos
+
+Ejecuta en orden `supabase/migrations/*.sql` en el SQL Editor de Supabase. El primer Admin se promueve a mano (ver `_bmad-output/epic-admin-panel-mvp/arch-epic-admin-panel-mvp/arch-epic-admin-panel-mvp.md`, sección "Decisiones de producción").
+
+## Despliegue
+
+Cloudflare Workers (Static Assets) con integración Git, rama `main`. Build: `npm run build`, salida `dist`, `NODE_VERSION=22`. Docs de proyecto: `docs/` y `_bmad-output/`.

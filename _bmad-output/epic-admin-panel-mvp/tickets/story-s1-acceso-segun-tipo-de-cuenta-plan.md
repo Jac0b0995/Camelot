@@ -3,7 +3,7 @@ title: 'S1 — Acceso según tipo de cuenta'
 type: feature
 ticket: 'story-s1-acceso-segun-tipo-de-cuenta'
 created: '2026-12-05'
-status: in-review
+status: done
 baseline_revision: '3c4acea8b28fde4ad4db17109b0b61f1fb967f4c'
 route: full
 route_source: auto

@@ -3,7 +3,7 @@ title: 'S2 — Vista Admin y lista filtrable'
 type: feature
 ticket: 'story-s2-vista-admin-y-lista-filtrable'
 created: '2026-12-05'
-status: in-review
+status: done
 baseline_revision: '20b3f8bd7f1682da22c6308dc94c202ba419cf28'
 route: full
 route_source: auto
