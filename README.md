@@ -5,15 +5,17 @@ PWA para DJs: rueda armónica y progresiones, con acceso por cuenta (Supabase Au
 ## Desarrollo
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local   # completa las 2 variables
 npm run dev
 ```
 
-Variables (`VITE_*`): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Nunca uses la `service_role` en el front.
+Requiere **Node 20**. Variables (`VITE_*`): `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. Nunca uses la `service_role` en el front.
 
 ## Scripts
 
+- `npm run typecheck` — tipos (app y node).
+- `npm test` — tests unitarios (vitest).
 - `npm run build` — typecheck + build de producción (`dist/`).
 - `npm run lint` — ESLint.
 - `npm run preview` — sirve `dist/` localmente.
@@ -24,4 +26,4 @@ Ejecuta en orden `supabase/migrations/*.sql` en el SQL Editor de Supabase. El pr
 
 ## Despliegue
 
-Cloudflare Workers (Static Assets) con integración Git, rama `main`. Build: `npm run build`, salida `dist`, `NODE_VERSION=22`. Docs de proyecto: `docs/` y `_bmad-output/`.
+Cloudflare Workers, desplegado solo por GitHub Actions (`.github/workflows/deploy.yml`, Node 20, `npm ci`) al hacer push a `main`. Antes de desplegar corre `ci.yml` (tipos, lint, tests, build); si falla, no se publica. Pruebas de RLS: `supabase/tests/rls_check.sql` (se ejecuta a mano en el SQL Editor). Docs de proyecto: `docs/` y `_bmad-output/`.

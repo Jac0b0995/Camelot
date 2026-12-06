@@ -6,10 +6,22 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
-  build-and-deploy:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Build & Deploy
+    needs: ci   # sin CI verde no hay despliegue
     runs-on: ubuntu-latest
-    name: Build & Deploy v1.0.0
     steps:
       - name: Descargar codigo del repositorio
         uses: actions/checkout@v4
@@ -18,9 +30,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: npm
 
-      - name: Instalar librerias del proyecto
-        run: npm install
+      - name: Instalar librerias (reproducible)
+        run: npm ci
 
       - name: Construir aplicacion PWA
         env:
