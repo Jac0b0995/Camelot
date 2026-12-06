@@ -1,0 +1,85 @@
+next_id = 7
+
+[[entry]]
+id = 1
+type = "story"
+title = "S1 — Red de seguridad: tests y CI gate"
+description = "Suite vitest para renewal, accessPolicy y offlineGuard; script SQL reproducible de pruebas RLS; workflow ci.yml (tsc, eslint, build, test) y deploy.yml que no publica builds rotos; npm ci y Node 20 alineados con el README."
+verify = "Un PR con un test roto o un error de tipos falla en GitHub Actions y no despliega; `npm test` pasa en local; el script SQL de RLS rechaza todos los intentos de escalada con una cuenta no admin."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-06"]
+invariants = ["INV-2", "INV-6", "INV-7"]
+context = ["package.json", "README.md", ".github/workflows/deploy.yml", "src/services/renewal.ts", "src/services/accessPolicy.ts", "src/services/offlineGuard.ts", "supabase/migrations/001_esquema_y_rls.sql", "supabase/migrations/002_last_renewed_at_y_hora_servidor.sql"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "S2 — Actualización del Service Worker en iOS"
+description = "La PWA comprueba nuevas versiones cada 60 minutos y al volver a primer plano, y muestra un aviso «Nueva versión disponible» con recarga que conserva la sesión y el pase offline."
+verify = "Con la PWA instalada en iOS, tras publicar una versión nueva y volver a abrir la app, aparece el aviso; al recargar sigue la sesión y el pase offline."
+covers = ["REQ-07", "REQ-08", "REQ-09", "REQ-10"]
+invariants = ["INV-3"]
+context = ["src/services/pwaService.ts", "src/main.tsx", "src/App.tsx", "src/services/offlineGuard.ts"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "S3 — Keepalive semanal de Supabase"
+description = "Workflow semanal de GitHub Actions que consulta un endpoint público ligero de Supabase con la clave publishable y falla de forma visible si no responde, sin exponer datos."
+verify = "Lanzado a mano (workflow_dispatch) termina en verde; con una URL inválida termina en rojo; los logs no contienen claves ni datos de usuarios."
+covers = ["REQ-11", "REQ-12", "REQ-13"]
+invariants = ["INV-6"]
+context = [".github/workflows/deploy.yml", "docs/documento_maestro_caso_de_negocio_y_arquitectura.md"]
+after = [1]
+hitl = true
+risk = "low"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "S4 — Módulo de 8 Progresiones"
+description = "Nueva pestaña con las 8 progresiones: filtros, duración, dificultad, curva de energía SVG en Dark y Light, y salto táctil a la Rueda con la tonalidad activada."
+verify = "En celular a 360 px y en PC, se filtran las 8 progresiones, se ve la curva en ambos temas y al tocar un paso se abre la Rueda en esa tonalidad; nada depende de :hover."
+covers = ["REQ-14", "REQ-15", "REQ-16", "REQ-17", "REQ-18"]
+invariants = ["INV-1"]
+context = ["src/App.tsx", "src/data/progressions.ts", "src/data/keys24.ts", "src/types/index.ts", "src/index.css"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "S5 — Perfil DJ y WhatsApp editable"
+description = "Vista Perfil DJ con plan, vencimiento (solo Pago), dispositivo, contacto por WhatsApp y cerrar sesión; el Admin edita admin_whatsapp desde el panel, protegido por RLS."
+verify = "Un DJ ve su perfil correcto según su tipo de cuenta; el Admin cambia el WhatsApp y el botón de contacto usa el número nuevo; una cuenta no admin no puede cambiarlo desde la consola."
+covers = ["REQ-19", "REQ-20", "REQ-21", "REQ-22", "REQ-23", "REQ-24"]
+invariants = ["INV-1", "INV-2"]
+context = ["src/App.tsx", "src/features/admin/AdminPanel.tsx", "src/services/authService.ts", "src/services/offlineGuard.ts", "src/types/index.ts", "supabase/migrations/001_esquema_y_rls.sql"]
+after = [1]
+hitl = true
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "S6 — Higiene de gobierno BMAD"
+description = "Cierra el Epic 1 (status done), alinea README y retrospectiva con GitHub Actions y Node 20, actualiza el trabajo diferido y marca las casillas del plan técnico hasta v1.0.0."
+verify = "tickets.py status del Epic 1 muestra todo done; README, retrospectiva, deferred-work y el plan técnico describen la misma realidad (Actions, Node 20, RF-01 pausado, Staging/Sentry en Epic 3)."
+covers = ["REQ-25", "REQ-26", "REQ-27", "REQ-28"]
+invariants = []
+context = ["README.md", "_bmad-output/deferred-work.md", "_bmad-output/epic-admin-panel-mvp/retrospective.md", "_bmad-output/epic-admin-panel-mvp/tickets/tickets.toml", "docs/plan_de_acci_n_t_cnico_para_claude_vs_code_github.md"]
+after = [1, 2, 3, 4, 5]
+hitl = false
+risk = "low"
+refine = true
