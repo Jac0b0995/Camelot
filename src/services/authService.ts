@@ -71,13 +71,90 @@ export const authService = {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id,email,role,access_status,device_id,membership_expires_at')
+        .select('id,email,role,access_status,device_id,membership_expires_at,last_renewed_at')
         .eq('id', userId)
         .maybeSingle();
       if (error) return { profile: null, offline: esErrorDeRed(error.message) };
       return { profile: (data as Profile | null) ?? null, offline: false };
     } catch {
       return { profile: null, offline: true };
+    }
+  },
+
+  /** Lista de cuentas para el Panel Admin (RLS: solo el admin ve todas). */
+  async listProfiles(): Promise<{ profiles: Profile[]; error: string | null }> {
+    if (!supabase) return { profiles: [], error: NO_CONFIG };
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,email,role,access_status,device_id,device_label,membership_expires_at,last_renewed_at');
+      if (error) return { profiles: [], error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      return { profiles: (data as Profile[] | null) ?? [], error: null };
+    } catch {
+      return { profiles: [], error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /** Admin: pasa una cuenta a Free (sin vencimiento) o a Suspendida. No toca dispositivo ni `last_renewed_at`. */
+  async adminSetAccess(targetId: string, estado: 'free' | 'suspended'): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const cambios = estado === 'free' ? { access_status: 'free', membership_expires_at: null } : { access_status: 'suspended' };
+      const { data, error } = await supabase.from('profiles').update(cambios).eq('id', targetId).neq('role', 'admin').select('id');
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /** Admin: desvincula el dispositivo. Limpia SOLO `device_id` y `device_label`; no toca estado, vencimiento ni acreditación. */
+  async adminResetDevice(targetId: string): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ device_id: null, device_label: null })
+        .eq('id', targetId)
+        .neq('role', 'admin')
+        .select('id');
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /** Admin: acredita +30 días con la RPC atómica de la migración 002 (hora del servidor). */
+  async adminCredit30Days(targetId: string): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const { error } = await supabase.rpc('admin_credit_30_days', { target_id: targetId });
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /**
+   * Diferencia servidor − cliente en ms (RPC `server_now`, compensa la latencia).
+   * Null si no hay conexión, la RPC no existe (migración 002 sin ejecutar) o falla.
+   */
+  async getServerOffsetMs(): Promise<number | null> {
+    if (!supabase) return null;
+    try {
+      const t0 = Date.now();
+      const { data, error } = await supabase.rpc('server_now');
+      const t1 = Date.now();
+      if (error || !data) return null;
+      const servidor = Date.parse(String(data));
+      if (Number.isNaN(servidor)) return null;
+      return servidor - (t0 + t1) / 2;
+    } catch {
+      return null;
     }
   },
 

@@ -1,20 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { authService } from '../../services/authService';
+import { evaluateAccess } from '../../services/accessPolicy';
 import { offlineGuard } from '../../services/offlineGuard';
 import { supabaseConfigurado } from '../../services/supabase';
 import type { GuardResult, Profile } from '../../types';
 
 const HEARTBEAT_MS = 60_000;
+const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
-/** Perfil mínimo para entrar sin conexión (el pase solo existe para free/paid). */
-const PERFIL_OFFLINE: Profile = {
-  id: '',
-  email: '',
-  role: 'user',
-  access_status: 'free',
-  device_id: null,
-  membership_expires_at: null,
-};
+/** Perfil mínimo cuando no hay pase: sin pase válido el guard bloquea con `no_pass`. */
+function perfilVacio(id: string): Profile {
+  return { id, email: '', role: 'user', access_status: 'free', device_id: null, membership_expires_at: null };
+}
 
 export interface AuthState {
   loading: boolean;
@@ -23,6 +20,8 @@ export interface AuthState {
   profile: Profile | null;
   guard: GuardResult | null;
   adminWhatsapp: string;
+  /** Hora efectiva (servidor si hubo conexión). */
+  nowMs: number;
   refresh: () => void;
   endRecovery: () => void;
 }
@@ -34,7 +33,23 @@ export function useAuth(): AuthState {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [guard, setGuard] = useState<GuardResult | null>(null);
   const [adminWhatsapp, setAdminWhatsapp] = useState('');
+  const [offsetMs, setOffsetMs] = useState(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [tick, setTick] = useState(0);
+
+  // Copias para que el latido lea el valor más reciente sin reiniciarse.
+  const profileRef = useRef<Profile | null>(null);
+  const guardRef = useRef<GuardResult | null>(null);
+  const offsetRef = useRef(0);
+  const nowRef = useRef(nowMs);
+  const waRef = useRef('');
+  useEffect(() => {
+    profileRef.current = profile;
+    guardRef.current = guard;
+    offsetRef.current = offsetMs;
+    nowRef.current = nowMs;
+    waRef.current = adminWhatsapp;
+  });
 
   useEffect(() => {
     if (!supabaseConfigurado) return;
@@ -64,6 +79,7 @@ export function useAuth(): AuthState {
     };
   }, []);
 
+  // Carga completa: el único camino que puede vincular dispositivo.
   useEffect(() => {
     if (!userId) return;
     let vivo = true;
@@ -71,50 +87,123 @@ export function useAuth(): AuthState {
       const { profile: p, offline } = await authService.getProfile(userId);
       if (!vivo) return;
       if (offline) {
-        // Sin conexión: solo el pase local decide. El pase solo existe para cuentas free/paid.
+        // Sin conexión: solo el pase local decide (rol, estado y vencimiento salen del pase).
         const g = offlineGuard.validateOffline(userId);
+        const info = offlineGuard.getPassInfo(userId);
         setGuard(g);
-        setProfile(g.ok ? { ...PERFIL_OFFLINE, id: userId } : null);
+        setProfile(info?.profile ?? perfilVacio(userId));
+        setOffsetMs(info?.offsetMs ?? 0);
+        setAdminWhatsapp(info?.adminWhatsapp ?? '');
+        setNowMs(Date.now() + (info?.offsetMs ?? 0));
         setLoading(false);
         return;
       }
-      if (p && (p.access_status === 'free' || p.access_status === 'paid')) {
-        const settings = await authService.getSettings();
-        const g = await offlineGuard.validateOnline(p, settings);
+      const settings = await authService.getSettings();
+      const medido = await authService.getServerOffsetMs();
+      if (!vivo) return;
+      const offset = medido ?? offsetRef.current; // si falla la RPC: último offset conocido (o 0)
+      const ahora = Date.now() + offset;
+      let g: GuardResult | null = null;
+      if (p && evaluateAccess(p, ahora) === 'allow') {
+        g = await offlineGuard.validateOnline(p, settings, offset);
         if (!vivo) return;
-        setAdminWhatsapp(settings?.admin_whatsapp ?? '');
-        setGuard(g);
       } else {
-        setGuard(null);
+        offlineGuard.clearPass();
       }
+      setAdminWhatsapp(settings?.admin_whatsapp ?? '');
+      setOffsetMs(offset);
+      setNowMs(ahora);
+      setGuard(g);
       setProfile(p);
       setLoading(false);
     })().catch(() => {
-      if (vivo) setLoading(false);
+      if (!vivo) return;
+      // Sin guard resuelto la puerta quedaría en «Cargando…»: ofrece reintento.
+      setGuard((g) => g ?? { ok: false, reason: 'no_pass', adminWhatsapp: waRef.current });
+      setLoading(false);
     });
     return () => {
       vivo = false;
     };
   }, [userId, tick]);
 
-  // Latido: marca "última vez visto" y, sin conexión, revalida el pase.
+  const haySesion = userId !== null;
+  const esAdmin = profile?.role === 'admin';
+  const cargado = profile !== null;
+
+  // Latido de 60 s (no-admin, también en pantallas de bloqueo). NUNCA escribe en `profiles`.
   useEffect(() => {
-    if (!userId || !guard?.ok) return;
-    const id = window.setInterval(() => {
+    if (!userId || !cargado || esAdmin) return;
+    let vivo = true;
+    const latir = async () => {
       if (!navigator.onLine) {
         const g = offlineGuard.validateOffline(userId);
-        if (!g.ok) {
-          setGuard(g);
-          return;
-        }
+        if (!g.ok) setGuard(g);
+        else if (guardRef.current?.ok) offlineGuard.touch();
+        setNowMs(Date.now() + offsetRef.current);
+        return;
       }
-      offlineGuard.touch();
-    }, HEARTBEAT_MS);
-    return () => window.clearInterval(id);
-  }, [userId, guard]);
+      const [medido, r] = await Promise.all([authService.getServerOffsetMs(), authService.getProfile(userId)]);
+      if (!vivo || r.offline || !r.profile) return;
+      const offset = medido ?? offsetRef.current;
+      const ahora = Date.now() + offset;
+      const antes = profileRef.current;
+      const permitiaAntes = antes ? evaluateAccess(antes, nowRef.current) === 'allow' : false;
+      const decision = evaluateAccess(r.profile, ahora);
+      setProfile(r.profile);
+      setOffsetMs(offset);
+      setNowMs(ahora);
+      if (permitiaAntes && decision !== 'allow') {
+        offlineGuard.clearPass();
+        setGuard(null);
+        return;
+      }
+      if (!permitiaAntes && decision === 'allow') {
+        setTick((t) => t + 1); // flujo completo: único que puede vincular dispositivo
+        return;
+      }
+      if (decision !== 'allow' || !guardRef.current?.ok) return;
+      if (offlineGuard.deviceMismatch(r.profile.device_id)) {
+        setGuard({ ok: false, reason: 'device_mismatch', adminWhatsapp: waRef.current });
+        return;
+      }
+      offlineGuard.renewPass(r.profile, offset);
+    };
+    const id = window.setInterval(() => void latir().catch(() => {}), HEARTBEAT_MS);
+    return () => {
+      vivo = false;
+      window.clearInterval(id);
+    };
+  }, [userId, cargado, esAdmin]);
+
+  // Al vencer con la sesión abierta, actualiza la hora en ese instante (sin esperar al latido).
+  useEffect(() => {
+    if (!profile || profile.role === 'admin' || profile.access_status !== 'paid') return;
+    if (evaluateAccess(profile, nowMs) !== 'allow') return;
+    const t = profile.membership_expires_at ? Date.parse(profile.membership_expires_at) : NaN;
+    if (!Number.isFinite(t)) return;
+    const espera = t - (Date.now() + offsetMs);
+    if (espera <= 0) return;
+    const id = window.setTimeout(() => {
+      const ahora = Date.now() + offsetRef.current;
+      if (evaluateAccess(profile, ahora) !== 'allow') offlineGuard.clearPass();
+      setNowMs(ahora);
+    }, Math.min(espera + 50, MAX_TIMEOUT_MS));
+    return () => window.clearTimeout(id);
+  }, [profile, offsetMs, nowMs]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const endRecovery = useCallback(() => setRecovery(false), []);
 
-  return { loading, signedIn: userId !== null, recovery, profile, guard, adminWhatsapp, refresh, endRecovery };
+  return {
+    loading,
+    signedIn: haySesion,
+    recovery,
+    profile,
+    guard,
+    adminWhatsapp,
+    nowMs,
+    refresh,
+    endRecovery,
+  };
 }
