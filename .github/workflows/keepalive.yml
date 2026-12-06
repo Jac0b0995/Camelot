@@ -1,0 +1,56 @@
+# Keepalive semanal de Supabase (R-06, INV-6)
+#
+# Consulta una vez por semana un endpoint real de Postgres (PostgREST) para que
+# el plan Free de Supabase no se pause por inactividad. Falla en rojo si no responde.
+#
+# Seguridad (INV-6): solo secretos ya existentes (VITE_SUPABASE_URL y
+# VITE_SUPABASE_ANON_KEY = sb_publishable_...). NUNCA sb_secret_ ni service_role.
+# Solo cabecera `apikey` (la clave publishable no es JWT: sin `Authorization: Bearer`).
+# El log solo muestra el codigo HTTP.
+#
+# REGLA DE 60 DIAS DE GITHUB:
+#   GitHub desactiva los workflows programados tras 60 dias sin actividad en el repo.
+#   - Para reactivar: Actions -> "Keepalive Supabase" -> "Enable workflow"
+#     (cualquier commit a main tambien reinicia el contador).
+#   - No hacer commits "de relleno". Recordatorio manual cada ~45 dias si no hay cambios.
+#   - Las notificaciones de GitHub Actions por correo deben estar activas en la cuenta
+#     del dueno: es la unica forma de enterarse de un fallo o de la desactivacion.
+
+name: Keepalive Supabase
+
+on:
+  schedule:
+    - cron: '17 13 * * 1'   # lunes 13:17 UTC (minuto no redondo: menos congestion)
+  workflow_dispatch:
+    inputs:
+      simular_fallo:
+        description: 'Usa una URL invalida para comprobar que el workflow falla en rojo'
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar Supabase
+        env:
+          SUPABASE_URL: ${{ github.event.inputs.simular_fallo == 'true' && 'https://keepalive-invalido.invalid' || secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_KEY}" ]; then
+            echo "::error::Faltan secretos de Supabase en el repositorio"
+            exit 1
+          fi
+          echo "::add-mask::${SUPABASE_KEY}"
+          echo "::add-mask::${SUPABASE_URL}"
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 --retry-delay 5 \
+            -H "apikey: ${SUPABASE_KEY}" \
+            "${SUPABASE_URL}/rest/v1/app_settings?select=id&limit=1" 2>/dev/null) || code=000   # stderr oculto: curl citaria el host del proyecto
+          echo "HTTP ${code}"
+          case "${code}" in
+            200|206) ;;
+            *) echo "::error::Supabase no respondio correctamente (HTTP ${code})"; exit 1 ;;
+          esac

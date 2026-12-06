@@ -27,3 +27,5 @@ Ejecuta en orden `supabase/migrations/*.sql` en el SQL Editor de Supabase. El pr
 ## Despliegue
 
 Cloudflare Workers, desplegado solo por GitHub Actions (`.github/workflows/deploy.yml`, Node 20, `npm ci`) al hacer push a `main`. Antes de desplegar corre `ci.yml` (tipos, lint, tests, build); si falla, no se publica. Pruebas de RLS: `supabase/tests/rls_check.sql` (se ejecuta a mano en el SQL Editor). Docs de proyecto: `docs/` y `_bmad-output/`.
+
+Keepalive de Supabase: `.github/workflows/keepalive.yml` consulta Supabase cada lunes (evita la pausa del plan Free). GitHub desactiva los crons tras 60 días sin actividad en el repo: reactivar en Actions → «Keepalive Supabase» → Enable workflow (o con cualquier commit a `main`). Mantener activas las notificaciones de Actions por correo.
