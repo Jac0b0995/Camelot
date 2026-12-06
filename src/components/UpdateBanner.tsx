@@ -7,12 +7,15 @@ export default function UpdateBanner() {
   if (!needRefresh) return null;
 
   return (
-    <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-surface px-4 py-2 text-sm text-ink">
+    <div
+      role="status"
+      className="sticky top-0 z-50 flex flex-wrap items-center justify-center gap-3 bg-accent px-4 py-2 text-sm font-semibold text-accent-ink shadow-md"
+    >
       <span>Nueva versión disponible</span>
       <button
         type="button"
         onClick={() => void pwaUpdate.apply()}
-        className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-accent-ink"
+        className="min-h-11 min-w-11 rounded-xl bg-app px-4 font-semibold text-ink"
       >
         Actualizar
       </button>

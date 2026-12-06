@@ -53,3 +53,46 @@ export function programarChequeos(update: () => Promise<unknown>, opts: Opciones
     document.removeEventListener('visibilitychange', onVisible);
   };
 }
+
+/** Mínimo entre chequeos forzados (ante fallo de config/auth), también tras error. */
+export const MIN_GAP_FORZADO_MS = 10_000;
+
+interface OpcionesForzador {
+  update: () => Promise<unknown>;
+  /** ¿Ya hay una versión descargada esperando? (reg.waiting) */
+  getWaiting: () => unknown;
+  /** Avisa de inmediato que hay versión lista. */
+  onWaiting: () => void;
+  now?: () => number;
+  minGapMs?: number;
+}
+
+/**
+ * Crea `forzar()`: si ya hay un SW en espera avisa sin red; si no, pide `update()` con
+ * throttle de 10 s (incluso tras error) y vuelo único. Falla en silencio; sin storage ni caches (INV-3).
+ */
+export function crearForzadorUpdate(opts: OpcionesForzador): () => Promise<void> {
+  const now = opts.now ?? Date.now;
+  const minGapMs = opts.minGapMs ?? MIN_GAP_FORZADO_MS;
+  let ultimo: number | null = null;
+  let enVuelo = false;
+
+  return async () => {
+    if (opts.getWaiting()) {
+      opts.onWaiting();
+      return;
+    }
+    if (enVuelo) return;
+    const ahora = now();
+    if (!puedeComprobar(ultimo, ahora, minGapMs)) return;
+    ultimo = ahora;
+    enVuelo = true;
+    try {
+      await opts.update();
+    } catch {
+      /* sin red o fallo transitorio: el throttle ya quedó registrado */
+    } finally {
+      enVuelo = false;
+    }
+  };
+}

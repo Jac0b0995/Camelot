@@ -1,6 +1,8 @@
 import { registerSW } from 'virtual:pwa-register'
-import { programarChequeos } from './updateThrottle'
+import { crearForzadorUpdate, programarChequeos } from './updateThrottle'
 
+let registro: ServiceWorkerRegistration | null = null
+let chequeoPendiente = false
 let needRefresh = false
 let applying = false
 let chequeosActivos = false
@@ -34,6 +36,28 @@ export const pwaUpdate = {
   },
 }
 
+const forzador = crearForzadorUpdate({
+  update: () => (registro ? registro.update() : Promise.resolve()),
+  getWaiting: () => registro?.waiting,
+  onWaiting: () => {
+    if (needRefresh) return
+    needRefresh = true
+    notify()
+  },
+})
+
+/**
+ * Chequeo inmediato de versión nueva (p. ej. ante error de config/auth). Si el SW aún no
+ * se registró, queda pendiente y corre al registrarse. No toca storage, caches ni sesión (INV-3).
+ */
+export function forzarChequeo(): void {
+  if (!registro) {
+    chequeoPendiente = true
+    return
+  }
+  void forzador()
+}
+
 /** Registra el service worker (solo en build) y pide almacenamiento persistente. */
 export function initPwa(): void {
   try {
@@ -44,7 +68,13 @@ export function initPwa(): void {
         notify()
       },
       onRegisteredSW(_url, reg) {
-        if (!reg || chequeosActivos) return
+        if (!reg) return
+        registro = reg
+        if (chequeoPendiente) {
+          chequeoPendiente = false
+          void forzador?.()
+        }
+        if (chequeosActivos) return
         chequeosActivos = true
         programarChequeos(() => reg.update())
       },

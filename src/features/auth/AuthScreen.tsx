@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { MSG_CONFIG } from '../../services/authErrors';
 import { authService } from '../../services/authService';
+import { forzarChequeo } from '../../services/pwaService';
 import { configProblema } from '../../services/supabase';
 
 type Vista = 'login' | 'registro' | 'olvide';
@@ -18,6 +20,11 @@ export default function AuthScreen() {
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Config inválida: puede ser un bundle viejo cacheado; busca versión nueva (INV-3: sin tocar sesión).
+  useEffect(() => {
+    if (configProblema) forzarChequeo();
+  }, []);
+
   const cambiar = (v: Vista) => {
     setVista(v);
     setError(null);
@@ -33,7 +40,10 @@ export default function AuthScreen() {
     try {
       if (vista === 'login') {
         const r = await authService.signIn(email, password);
-        if (r.error) setError(r.error);
+        if (r.error) {
+          setError(r.error);
+          if (r.error === MSG_CONFIG) forzarChequeo();
+        }
       } else if (vista === 'registro') {
         const r = await authService.signUp(email, password);
         if (r.error) setError(r.error);
