@@ -43,6 +43,7 @@ export function useAuth(): AuthState {
   const offsetRef = useRef(0);
   const nowRef = useRef(nowMs);
   const waRef = useRef('');
+  const userIdRef = useRef<string | null>(null);
   useEffect(() => {
     profileRef.current = profile;
     guardRef.current = guard;
@@ -58,6 +59,7 @@ export function useAuth(): AuthState {
       .getSession()
       .then((s) => {
         if (!vivo) return;
+        userIdRef.current = s?.user.id ?? null;
         setUserId(s?.user.id ?? null);
         if (!s) setLoading(false);
       })
@@ -65,11 +67,18 @@ export function useAuth(): AuthState {
         if (vivo) setLoading(false);
       });
     const off = authService.onChange((s, rec) => {
-      setUserId(s?.user.id ?? null);
+      const id = s?.user.id ?? null;
+      // Sesión nueva (login): vuelve a «Cargando…» hasta leer el perfil; evita el falso «pendiente».
+      if (id && id !== userIdRef.current) setLoading(true);
+      userIdRef.current = id;
+      setUserId(id);
       if (rec) setRecovery(true);
       if (!s) {
         setProfile(null);
         setGuard(null);
+        setAdminWhatsapp('');
+        setOffsetMs(0);
+        setRecovery(false);
         setLoading(false);
       }
     });
@@ -84,10 +93,11 @@ export function useAuth(): AuthState {
     if (!userId) return;
     let vivo = true;
     (async () => {
-      const { profile: p, offline } = await authService.getProfile(userId);
+      const { profile: p, offline, error: falloLectura } = await authService.getProfile(userId);
       if (!vivo) return;
-      if (offline) {
-        // Sin conexión: solo el pase local decide (rol, estado y vencimiento salen del pase).
+      if (offline || falloLectura) {
+        // Sin conexión (o lectura fallida 401/403/5xx, que NO prueba que el perfil no exista):
+        // solo el pase local decide; no se borra el pase ni se muestra «pendiente». (rol, estado y vencimiento salen del pase).
         const g = offlineGuard.validateOffline(userId);
         const info = offlineGuard.getPassInfo(userId);
         setGuard(g);

@@ -35,14 +35,58 @@ jobs:
       - name: Instalar librerias (reproducible)
         run: npm ci
 
+      # Gate pre-deploy (INV-6): solo muestra codigos HTTP; nunca imprime URL ni clave.
+      - name: Validar secretos de Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          echo "::add-mask::${SUPABASE_URL}"
+          echo "::add-mask::${SUPABASE_KEY}"
+          if [ -z "${SUPABASE_URL}" ] || [ -z "${SUPABASE_KEY}" ]; then
+            echo "::error::Falta VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en los secretos del repositorio"
+            exit 1
+          fi
+          node -e '
+            const u = process.env.SUPABASE_URL, k = process.env.SUPABASE_KEY;
+            const fail = (m) => { console.log("::error::" + m); process.exit(1); };
+            if (/\s/.test(u)) fail("VITE_SUPABASE_URL contiene espacios o saltos de linea");
+            if (/\s/.test(k)) fail("VITE_SUPABASE_ANON_KEY contiene espacios o saltos de linea");
+            if (!/^https:\/\/[^\/]+$/.test(u)) fail("VITE_SUPABASE_URL debe ser https://<proyecto>.supabase.co sin barra final");
+            if (k.startsWith("sb_secret_")) fail("VITE_SUPABASE_ANON_KEY es una clave secreta (sb_secret_): usa la publishable");
+            try {
+              const role = JSON.parse(Buffer.from(k.split(".")[1] || "", "base64url").toString()).role;
+              if (role === "service_role") fail("VITE_SUPABASE_ANON_KEY es service_role: usa la anon/publishable");
+            } catch (_) { /* no es JWT (sb_publishable_): correcto */ }
+          '
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 --retry 2 --retry-delay 5 \
+            -H "apikey: ${SUPABASE_KEY}" \
+            "${SUPABASE_URL}/auth/v1/settings" 2>/dev/null) || code=000   # stderr oculto: curl citaria el host del proyecto
+          echo "HTTP ${code}"
+          if [ "${code}" != "200" ]; then
+            echo "::error::Supabase rechazo la URL/clave (HTTP ${code}). Revisa los secretos VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY"
+            exit 1
+          fi
+
       - name: Construir aplicacion PWA
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: npm run build
 
+      - name: Verificar que el bundle trae la configuracion
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          echo "::add-mask::${VITE_SUPABASE_URL}"
+          echo "::add-mask::${VITE_SUPABASE_ANON_KEY}"
+          grep -rqF -- "${VITE_SUPABASE_URL}" dist/assets || { echo "::error::La URL de Supabase no quedo en el bundle"; exit 1; }
+          grep -rqF -- "${VITE_SUPABASE_ANON_KEY}" dist/assets || { echo "::error::La clave de Supabase no quedo en el bundle"; exit 1; }
+          echo "Bundle OK"
+
       - name: Subir a Cloudflare Workers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx wrangler deploy --name camelot-pwa --assets=./dist --compatibility-date=2026-12-05
+        run: npx --yes wrangler@4 deploy --name camelot-pwa --assets=./dist --compatibility-date=2026-12-05

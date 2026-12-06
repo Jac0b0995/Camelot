@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { authService } from '../../services/authService';
+import { configProblema } from '../../services/supabase';
 
 type Vista = 'login' | 'registro' | 'olvide';
 
@@ -25,22 +26,28 @@ export default function AuthScreen() {
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
+    if (configProblema) return;
     setBusy(true);
     setError(null);
     setInfo(null);
-    if (vista === 'login') {
-      const r = await authService.signIn(email.trim(), password);
-      if (r.error) setError(r.error);
-    } else if (vista === 'registro') {
-      const r = await authService.signUp(email.trim(), password);
-      if (r.error) setError(r.error);
-      else if (r.needsConfirm) setInfo('Cuenta creada. Revisa tu correo para confirmarla y luego entra.');
-    } else {
-      const r = await authService.sendPasswordReset(email.trim());
-      if (r.error) setError(r.error);
-      else setInfo('Si el correo existe, te enviamos un enlace para cambiar la clave.');
+    try {
+      if (vista === 'login') {
+        const r = await authService.signIn(email, password);
+        if (r.error) setError(r.error);
+      } else if (vista === 'registro') {
+        const r = await authService.signUp(email, password);
+        if (r.error) setError(r.error);
+        else if (r.needsConfirm) setInfo('Cuenta creada. Revisa tu correo para confirmarla y luego entra.');
+      } else {
+        const r = await authService.sendPasswordReset(email);
+        if (r.error) setError(r.error);
+        else setInfo('Si el correo existe, te enviamos un enlace para cambiar la clave.');
+      }
+    } catch {
+      setError('No se pudo completar la operación. Intenta de nuevo.');
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const titulo = vista === 'login' ? 'Entrar' : vista === 'registro' ? 'Crear cuenta' : 'Recuperar clave';
@@ -53,6 +60,10 @@ export default function AuthScreen() {
           type="email"
           required
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          inputMode="email"
           placeholder="Correo"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -62,7 +73,7 @@ export default function AuthScreen() {
           <input
             type="password"
             required
-            minLength={6}
+            minLength={vista === 'login' ? undefined : 6}
             autoComplete={vista === 'login' ? 'current-password' : 'new-password'}
             placeholder="Contraseña"
             value={password}
@@ -70,9 +81,14 @@ export default function AuthScreen() {
             className={input}
           />
         )}
+        {configProblema && (
+          <p role="alert" className="text-sm text-red-500">
+            Configuración inválida de Supabase: {configProblema} Avisa al administrador.
+          </p>
+        )}
         {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
         {info && <p role="status" className="text-sm text-ink-body">{info}</p>}
-        <button type="submit" disabled={busy} className={boton}>
+        <button type="submit" disabled={busy || Boolean(configProblema)} className={boton}>
           {busy ? 'Un momento…' : titulo}
         </button>
         <div className="flex flex-col items-center gap-1">

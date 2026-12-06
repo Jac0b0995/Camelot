@@ -111,9 +111,14 @@ function WhatsappEditor({ onUpdated }: { onUpdated?: (nuevo: string) => void }) 
 
   useEffect(() => {
     let vivo = true;
-    void authService.getSettings().then((s) => {
+    void authService.getSettingsResult().then((r) => {
       if (!vivo) return;
-      setValor(s?.admin_whatsapp ?? '');
+      if (r.error) {
+        // No se pudo leer: no habilitar el guardado a ciegas (sobrescribiría el número real).
+        setAviso({ ok: false, texto: 'No se pudo cargar el número actual. Recarga e intenta de nuevo.' });
+        return;
+      }
+      setValor(r.settings?.admin_whatsapp ?? '');
       setCargado(true);
     });
     return () => {

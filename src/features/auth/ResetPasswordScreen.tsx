@@ -9,10 +9,16 @@ export default function ResetPasswordScreen({ onDone }: { onDone: () => void }) 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const r = await authService.updatePassword(password);
-    setBusy(false);
-    if (r.error) setError(r.error);
-    else onDone();
+    setError(null);
+    try {
+      const r = await authService.updatePassword(password);
+      if (r.error) setError(r.error);
+      else onDone();
+    } catch {
+      setError('No se pudo completar la operación. Intenta de nuevo.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

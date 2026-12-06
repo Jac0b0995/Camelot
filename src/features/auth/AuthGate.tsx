@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import RenewalBanner from '../../components/RenewalBanner';
 import { evaluateAccess } from '../../services/accessPolicy';
-import { supabaseConfigurado } from '../../services/supabase';
+import { configProblema, supabaseConfigurado } from '../../services/supabase';
 import type { GuardResult, Profile } from '../../types';
 import AuthScreen from './AuthScreen';
 import BlockedScreen from './BlockedScreen';
@@ -35,6 +35,8 @@ export default function AuthGate({ children }: { children: Children }) {
         })
       : children;
 
+  // Configuración inválida (p. ej. clave secreta o con espacios): nunca abrir la app sin login.
+  if (configProblema) return <AuthScreen />;
   if (!supabaseConfigurado) return <>{render(false)}</>;
   if (auth.loading) {
     return <main className="flex min-h-screen items-center justify-center bg-app text-ink-mute">Cargando…</main>;

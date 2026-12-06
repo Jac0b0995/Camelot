@@ -1,11 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { offlineGuard } from './offlineGuard';
+import { mensajeDeError, MSG_SIN_CONEXION } from './authErrors';
 import type { AppSettings, Profile } from '../types';
-
-function esErrorDeRed(msg: string): boolean {
-  return !navigator.onLine || /fetch|network|failed/i.test(msg);
-}
 
 export interface AuthResult {
   error: string | null;
@@ -15,48 +12,60 @@ export interface AuthResult {
 
 const NO_CONFIG = 'Supabase no está configurado.';
 
-function traducir(msg: string): string {
-  const m = msg.toLowerCase();
-  if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
-  if (m.includes('already registered')) return 'Ese correo ya está registrado.';
-  if (m.includes('email not confirmed')) return 'Confirma tu correo antes de entrar.';
-  if (m.includes('at least')) return 'La contraseña es muy corta (mínimo 6 caracteres).';
-  if (m.includes('rate limit')) return 'Demasiados intentos. Espera un momento.';
-  if (m.includes('fetch')) return 'Sin conexión. Revisa tu internet.';
-  return msg;
-}
+const normalizar = (email: string): string => email.trim().toLowerCase();
 
 export const authService = {
   async signUp(email: string, password: string): Promise<AuthResult> {
     if (!supabase) return { error: NO_CONFIG };
-    const { data, error } = await supabase.auth.signUp({ email, password });
-    if (error) return { error: traducir(error.message) };
-    return { error: null, needsConfirm: !data.session };
+    try {
+      const { data, error } = await supabase.auth.signUp({ email: normalizar(email), password });
+      if (error) return { error: mensajeDeError(error) };
+      return { error: null, needsConfirm: !data.session };
+    } catch (e) {
+      return { error: mensajeDeError(e as Error) };
+    }
   },
 
   async signIn(email: string, password: string): Promise<AuthResult> {
     if (!supabase) return { error: NO_CONFIG };
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error ? traducir(error.message) : null };
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email: normalizar(email), password });
+      return { error: error ? mensajeDeError(error) : null };
+    } catch (e) {
+      return { error: mensajeDeError(e as Error) };
+    }
   },
 
   async signOut(): Promise<void> {
     offlineGuard.clearPass();
-    await supabase?.auth.signOut();
+    try {
+      // scope local: cierra la sesión de este equipo aunque no haya red para avisar al servidor.
+      await supabase?.auth.signOut({ scope: 'local' });
+    } catch {
+      /* sin red: la sesión local se limpia igualmente */
+    }
   },
 
   async sendPasswordReset(email: string): Promise<AuthResult> {
     if (!supabase) return { error: NO_CONFIG };
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: window.location.origin,
-    });
-    return { error: error ? traducir(error.message) : null };
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(normalizar(email), {
+        redirectTo: window.location.origin,
+      });
+      return { error: error ? mensajeDeError(error) : null };
+    } catch (e) {
+      return { error: mensajeDeError(e as Error) };
+    }
   },
 
   async updatePassword(password: string): Promise<AuthResult> {
     if (!supabase) return { error: NO_CONFIG };
-    const { error } = await supabase.auth.updateUser({ password });
-    return { error: error ? traducir(error.message) : null };
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      return { error: error ? mensajeDeError(error) : null };
+    } catch (e) {
+      return { error: mensajeDeError(e as Error) };
+    }
   },
 
   async getSession(): Promise<Session | null> {
@@ -65,19 +74,25 @@ export const authService = {
     return data.session;
   },
 
-  /** `offline` = true si falló por red (no por perfil inexistente). */
-  async getProfile(userId: string): Promise<{ profile: Profile | null; offline: boolean }> {
-    if (!supabase) return { profile: null, offline: false };
+  /**
+   * `offline` = falló por red. `error` = la lectura falló por otro motivo (401/403/5xx):
+   * NO significa que el perfil no exista, así que no debe tratarse como «pendiente».
+   */
+  async getProfile(userId: string): Promise<{ profile: Profile | null; offline: boolean; error: boolean }> {
+    if (!supabase) return { profile: null, offline: false, error: false };
     try {
       const { data, error } = await supabase
         .from('profiles')
         .select('id,email,role,access_status,device_id,device_label,membership_expires_at,last_renewed_at')
         .eq('id', userId)
         .maybeSingle();
-      if (error) return { profile: null, offline: esErrorDeRed(error.message) };
-      return { profile: (data as Profile | null) ?? null, offline: false };
+      if (error) {
+        const red = mensajeDeError(error, 'datos') === MSG_SIN_CONEXION;
+        return { profile: null, offline: red, error: !red };
+      }
+      return { profile: (data as Profile | null) ?? null, offline: false, error: false };
     } catch {
-      return { profile: null, offline: true };
+      return { profile: null, offline: true, error: false };
     }
   },
 
@@ -88,10 +103,10 @@ export const authService = {
       const { data, error } = await supabase
         .from('profiles')
         .select('id,email,role,access_status,device_id,device_label,membership_expires_at,last_renewed_at');
-      if (error) return { profiles: [], error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (error) return { profiles: [], error: mensajeDeError(error, 'datos') };
       return { profiles: (data as Profile[] | null) ?? [], error: null };
     } catch {
-      return { profiles: [], error: 'Sin conexión. Revisa tu internet.' };
+      return { profiles: [], error: MSG_SIN_CONEXION };
     }
   },
 
@@ -101,11 +116,11 @@ export const authService = {
     try {
       const cambios = estado === 'free' ? { access_status: 'free', membership_expires_at: null } : { access_status: 'suspended' };
       const { data, error } = await supabase.from('profiles').update(cambios).eq('id', targetId).neq('role', 'admin').select('id');
-      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (error) return { error: mensajeDeError(error, 'datos') };
       if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
       return { error: null };
     } catch {
-      return { error: 'Sin conexión. Revisa tu internet.' };
+      return { error: MSG_SIN_CONEXION };
     }
   },
 
@@ -119,11 +134,11 @@ export const authService = {
         .eq('id', targetId)
         .neq('role', 'admin')
         .select('id');
-      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (error) return { error: mensajeDeError(error, 'datos') };
       if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
       return { error: null };
     } catch {
-      return { error: 'Sin conexión. Revisa tu internet.' };
+      return { error: MSG_SIN_CONEXION };
     }
   },
 
@@ -132,11 +147,11 @@ export const authService = {
     if (!supabase) return { error: NO_CONFIG };
     try {
       const { data, error } = await supabase.from('app_settings').update({ admin_whatsapp: valor }).eq('id', 1).select('id');
-      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (error) return { error: mensajeDeError(error, 'datos') };
       if (!data || data.length === 0) return { error: 'No se pudo guardar: no tienes permiso.' };
       return { error: null };
     } catch {
-      return { error: 'Sin conexión. Revisa tu internet.' };
+      return { error: MSG_SIN_CONEXION };
     }
   },
 
@@ -145,10 +160,10 @@ export const authService = {
     if (!supabase) return { error: NO_CONFIG };
     try {
       const { error } = await supabase.rpc('admin_credit_30_days', { target_id: targetId });
-      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (error) return { error: mensajeDeError(error, 'datos') };
       return { error: null };
     } catch {
-      return { error: 'Sin conexión. Revisa tu internet.' };
+      return { error: MSG_SIN_CONEXION };
     }
   },
 
@@ -171,18 +186,24 @@ export const authService = {
     }
   },
 
-  async getSettings(): Promise<AppSettings | null> {
-    if (!supabase) return null;
+  /** Como `getSettings`, pero distingue «fila inexistente» de «no se pudo leer». */
+  async getSettingsResult(): Promise<{ settings: AppSettings | null; error: boolean }> {
+    if (!supabase) return { settings: null, error: false };
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('app_settings')
         .select('admin_whatsapp,offline_max_hours')
         .eq('id', 1)
         .maybeSingle();
-      return (data as AppSettings | null) ?? null;
+      if (error) return { settings: null, error: true };
+      return { settings: (data as AppSettings | null) ?? null, error: false };
     } catch {
-      return null;
+      return { settings: null, error: true };
     }
+  },
+
+  async getSettings(): Promise<AppSettings | null> {
+    return (await authService.getSettingsResult()).settings;
   },
 
   /** Escucha cambios de sesión. Devuelve la función para dejar de escuchar. */
