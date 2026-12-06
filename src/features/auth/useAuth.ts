@@ -117,7 +117,10 @@ export function useAuth(): AuthState {
       setProfile(p);
       setLoading(false);
     })().catch(() => {
-      if (vivo) setLoading(false);
+      if (!vivo) return;
+      // Sin guard resuelto la puerta quedaría en «Cargando…»: ofrece reintento.
+      setGuard((g) => g ?? { ok: false, reason: 'no_pass', adminWhatsapp: waRef.current });
+      setLoading(false);
     });
     return () => {
       vivo = false;

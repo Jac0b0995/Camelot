@@ -14,8 +14,10 @@ const COLOR: Record<Categoria, string> = {
 
 const BTN = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50';
 
-function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocupado: boolean; onAccion: (a: Accion) => void }) {
+function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: number; ocupado: boolean; onAccion: (a: Accion) => void; horaActual: () => number }) {
   const [confirmando, setConfirmando] = useState<'credit' | 'reset' | null>(null);
+  // Hora del servidor (estimada) fijada al abrir la confirmación de acreditar.
+  const [baseCredito, setBaseCredito] = useState(nowMs);
   const cat = categoria(p, nowMs);
   const acciones = accionesDisponibles(cat, p.device_id !== null);
   const dias = textoDias(p, nowMs);
@@ -43,7 +45,7 @@ function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocup
               <p className="text-sm text-ink">
                 {confirmando === 'credit' ? (
                   <>
-                    Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, nowMs)).toISOString())}</strong>
+                    Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, baseCredito)).toISOString())}</strong>
                   </>
                 ) : (
                   <>Se desvinculará el equipo actual. Días, estado y acreditación no cambian.</>
@@ -74,7 +76,10 @@ function Fila({ p, nowMs, ocupado, onAccion }: { p: Profile; nowMs: number; ocup
                 </button>
               )}
               {acciones.includes('credit') && (
-                <button disabled={ocupado} onClick={() => setConfirmando('credit')} className={`${BTN} bg-emerald-600 text-white`}>
+                <button disabled={ocupado} onClick={() => {
+                    setBaseCredito(horaActual());
+                    setConfirmando('credit');
+                  }} className={`${BTN} bg-emerald-600 text-white`}>
                   Acreditar +30 días
                 </button>
               )}
@@ -194,7 +199,7 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
           ) : (
             <ul className="flex flex-col gap-2">
               {visibles.map((p) => (
-                <Fila key={p.id} p={p} nowMs={ahora} ocupado={ocupadoId === p.id} onAccion={(a) => void ejecutar(p, a)} />
+                <Fila key={p.id} p={p} nowMs={ahora} ocupado={ocupadoId === p.id} horaActual={() => Date.now() + offsetRef.current} onAccion={(a) => void ejecutar(p, a)} />
               ))}
             </ul>
           )}

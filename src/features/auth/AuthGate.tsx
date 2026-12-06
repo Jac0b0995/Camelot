@@ -47,7 +47,11 @@ export default function AuthGate({ children }: { children: Children }) {
     );
   }
 
-  if (auth.guard && !auth.guard.ok) {
+  // Acceso permitido pero dispositivo aún sin validar: no mostrar contenido protegido.
+  if (!auth.guard) {
+    return <main className="flex min-h-screen items-center justify-center bg-app text-ink-mute">Cargando…</main>;
+  }
+  if (!auth.guard.ok) {
     return (
       <BlockedScreen
         reason={auth.guard.reason}
