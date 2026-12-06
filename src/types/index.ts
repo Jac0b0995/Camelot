@@ -55,6 +55,7 @@ export interface Profile {
   access_status: AccessStatus;
   device_id: string | null;
   membership_expires_at: string | null;
+  last_renewed_at?: string | null;
 }
 
 export interface AppSettings {

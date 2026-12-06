@@ -71,13 +71,32 @@ export const authService = {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id,email,role,access_status,device_id,membership_expires_at')
+        .select('id,email,role,access_status,device_id,membership_expires_at,last_renewed_at')
         .eq('id', userId)
         .maybeSingle();
       if (error) return { profile: null, offline: esErrorDeRed(error.message) };
       return { profile: (data as Profile | null) ?? null, offline: false };
     } catch {
       return { profile: null, offline: true };
+    }
+  },
+
+  /**
+   * Diferencia servidor − cliente en ms (RPC `server_now`, compensa la latencia).
+   * Null si no hay conexión, la RPC no existe (migración 002 sin ejecutar) o falla.
+   */
+  async getServerOffsetMs(): Promise<number | null> {
+    if (!supabase) return null;
+    try {
+      const t0 = Date.now();
+      const { data, error } = await supabase.rpc('server_now');
+      const t1 = Date.now();
+      if (error || !data) return null;
+      const servidor = Date.parse(String(data));
+      if (Number.isNaN(servidor)) return null;
+      return servidor - (t0 + t1) / 2;
+    } catch {
+      return null;
     }
   },
 
