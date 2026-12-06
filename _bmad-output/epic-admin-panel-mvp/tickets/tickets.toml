@@ -1,0 +1,57 @@
+next_id = 5
+
+[[entry]]
+id = 1
+type = "story"
+title = "S1 — Acceso según tipo de cuenta"
+description = "Admin, Free, Pago vigente, vencida, suspendida y pendiente entran o se bloquean según sus reglas, con la migración 002 mínima. La persona dueña ejecuta la migración en Supabase."
+verify = "Con una cuenta de cada tipo, en PC y celular, cada una entra o ve su pantalla de bloqueo según la tabla de reglas del PRD; el Admin entra sin conexión pasadas 8 h simuladas."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-06", "REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-11", "REQ-12", "REQ-13", "REQ-14", "REQ-15", "REQ-16", "REQ-36"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = ["src/features/auth/AuthGate.tsx", "src/features/auth/useAuth.ts", "src/features/auth/BlockedScreen.tsx", "src/features/auth/PendingScreen.tsx", "src/services/authService.ts", "src/services/offlineGuard.ts", "src/services/renewal.ts", "src/components/RenewalBanner.tsx", "src/types/index.ts", "supabase/migrations/001_esquema_y_rls.sql"]
+after = []
+hitl = true
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "S2 — Vista Admin y lista filtrable"
+description = "El Admin ve la pestaña «Admin» y una lista de cuentas con filtros, búsqueda, días restantes y última acreditación, en solo lectura."
+verify = "Como Admin, en PC y celular, la lista muestra todas las cuentas, cada filtro y la búsqueda las acotan, y la fila Admin no tiene botones; una cuenta no admin no ve la pestaña."
+covers = ["REQ-17", "REQ-18", "REQ-19", "REQ-20", "REQ-21", "REQ-22", "REQ-23", "REQ-24", "REQ-25"]
+invariants = ["INV-1"]
+context = ["src/App.tsx", "src/services/authService.ts", "src/services/renewal.ts", "src/types/index.ts", "supabase/migrations/001_esquema_y_rls.sql"]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "S3 — Aprobar, acreditar y suspender"
+description = "El Admin asigna Free, acredita +30 días con confirmación previa y suspende desde la fila de cada cuenta."
+verify = "Desde el panel, en PC y celular, aprobar una cuenta pendiente como Free, acreditarla, acreditarla otra vez sobre días vigentes y suspenderla produce los estados y fechas esperados sin usar el SQL Editor."
+covers = ["REQ-26", "REQ-27", "REQ-28", "REQ-29", "REQ-30", "REQ-31", "REQ-34", "REQ-35"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = ["src/App.tsx", "src/services/authService.ts", "src/services/renewal.ts", "src/types/index.ts", "supabase/migrations/001_esquema_y_rls.sql"]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "S4 — Resetear dispositivo sin perder datos"
+description = "El Admin autoriza el cambio de equipo de un DJ y este entra desde el equipo nuevo sin perder días, estado ni última acreditación."
+verify = "Tras «Resetear dispositivo», el DJ entra desde otro equipo y su fila conserva días restantes, estado y última acreditación; el primer equipo queda bloqueado."
+covers = ["REQ-32", "REQ-33"]
+invariants = ["INV-2", "INV-3"]
+context = ["src/App.tsx", "src/services/offlineGuard.ts", "src/services/authService.ts", "supabase/migrations/001_esquema_y_rls.sql"]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
