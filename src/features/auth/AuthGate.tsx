@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import RenewalBanner from '../../components/RenewalBanner';
 import { evaluateAccess } from '../../services/accessPolicy';
 import { supabaseConfigurado } from '../../services/supabase';
+import type { GuardResult, Profile } from '../../types';
 import AuthScreen from './AuthScreen';
 import BlockedScreen from './BlockedScreen';
 import MembershipBlockedScreen from './MembershipBlockedScreen';
@@ -13,13 +14,26 @@ import { useAuth } from './useAuth';
 export interface GateContext {
   isAdmin: boolean;
   nowMs: number;
+  /** null si Supabase no está configurado. */
+  profile: Profile | null;
+  adminWhatsapp: string;
+  guard: GuardResult | null;
 }
 
 type Children = ReactNode | ((ctx: GateContext) => ReactNode);
 
 export default function AuthGate({ children }: { children: Children }) {
   const auth = useAuth();
-  const render = (isAdmin: boolean) => (typeof children === 'function' ? children({ isAdmin, nowMs: auth.nowMs }) : children);
+  const render = (isAdmin: boolean) =>
+    typeof children === 'function'
+      ? children({
+          isAdmin,
+          nowMs: auth.nowMs,
+          profile: supabaseConfigurado ? auth.profile : null,
+          adminWhatsapp: auth.adminWhatsapp,
+          guard: auth.guard,
+        })
+      : children;
 
   if (!supabaseConfigurado) return <>{render(false)}</>;
   if (auth.loading) {

@@ -1,11 +1,12 @@
 import { supabase } from './supabase';
 import { storageService } from './storageService';
+import { WHATSAPP_MARCADOR } from './whatsapp';
 import type { AccessStatus, AppSettings, GuardResult, Profile } from '../types';
 
 const DEVICE_KEY = 'device_id';
 const PASS_KEY = 'offline_pass';
 const HOUR_MS = 3_600_000;
-const DEFAULT_WA = '+573000000000';
+const DEFAULT_WA = WHATSAPP_MARCADOR;
 
 interface OfflinePass {
   userId: string;

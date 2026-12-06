@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authService } from '../../services/authService';
+import { normalizarWhatsapp, whatsappUtilizable } from '../../services/whatsapp';
 import type { Profile } from '../../types';
 import { ETIQUETA, FILTROS, accionesDisponibles, categoria, filtrarYOrdenar, formatoFecha, textoDias, vencimientoTrasAcreditar, type Accion, type Categoria, type Filtro } from './adminList';
 
@@ -102,7 +103,76 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
   );
 }
 
-export default function AdminPanel({ nowMs }: { nowMs: number }) {
+function WhatsappEditor({ onUpdated }: { onUpdated?: (nuevo: string) => void }) {
+  const [valor, setValor] = useState('');
+  const [cargado, setCargado] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    void authService.getSettings().then((s) => {
+      if (!vivo) return;
+      setValor(s?.admin_whatsapp ?? '');
+      setCargado(true);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  const guardar = async () => {
+    setAviso(null);
+    const n = normalizarWhatsapp(valor);
+    if (!n.ok) {
+      setAviso({ ok: false, texto: n.error });
+      return;
+    }
+    setGuardando(true);
+    const r = await authService.adminSetWhatsapp(n.valor);
+    setGuardando(false);
+    if (r.error) {
+      setAviso({ ok: false, texto: r.error });
+      return;
+    }
+    setValor(n.valor);
+    onUpdated?.(n.valor);
+    setAviso({
+      ok: true,
+      texto: whatsappUtilizable(n.valor) ? 'Guardado. Los DJ usarán este número.' : 'Guardado, pero es el número de ejemplo: los DJ no verán el botón de contacto.',
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-surface p-3">
+      <label htmlFor="admin-wa" className="font-semibold text-ink">
+        WhatsApp de contacto
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          id="admin-wa"
+          type="tel"
+          inputMode="tel"
+          value={valor}
+          disabled={!cargado || guardando}
+          onChange={(e) => setValor(e.target.value)}
+          placeholder="+57 300 111 2233"
+          className="min-h-11 min-w-0 flex-1 rounded-xl bg-raised px-3 text-ink placeholder:text-ink-mute"
+        />
+        <button onClick={() => void guardar()} disabled={!cargado || guardando} className="min-h-11 rounded-xl bg-accent px-4 font-semibold text-accent-ink disabled:opacity-50">
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </button>
+      </div>
+      {aviso && (
+        <p role="status" className={aviso.ok ? 'text-sm text-emerald-500' : 'text-sm text-red-500'}>
+          {aviso.texto}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function AdminPanel({ nowMs, onWhatsappUpdated }: { nowMs: number; onWhatsappUpdated?: (nuevo: string) => void }) {
   const [lista, setLista] = useState<Profile[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -160,6 +230,7 @@ export default function AdminPanel({ nowMs }: { nowMs: number }) {
 
   return (
     <section className="flex w-full max-w-3xl flex-col gap-3">
+      <WhatsappEditor onUpdated={onWhatsappUpdated} />
       <div className="flex gap-2">
         <input
           type="search"

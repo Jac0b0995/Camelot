@@ -71,7 +71,7 @@ export const authService = {
     try {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id,email,role,access_status,device_id,membership_expires_at,last_renewed_at')
+        .select('id,email,role,access_status,device_id,device_label,membership_expires_at,last_renewed_at')
         .eq('id', userId)
         .maybeSingle();
       if (error) return { profile: null, offline: esErrorDeRed(error.message) };
@@ -121,6 +121,19 @@ export const authService = {
         .select('id');
       if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
       if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
+      return { error: null };
+    } catch {
+      return { error: 'Sin conexión. Revisa tu internet.' };
+    }
+  },
+
+  /** Admin: actualiza SOLO `admin_whatsapp`. RLS bloquea en silencio (0 filas, sin error) si no eres admin. */
+  async adminSetWhatsapp(valor: string): Promise<{ error: string | null }> {
+    if (!supabase) return { error: NO_CONFIG };
+    try {
+      const { data, error } = await supabase.from('app_settings').update({ admin_whatsapp: valor }).eq('id', 1).select('id');
+      if (error) return { error: esErrorDeRed(error.message) ? 'Sin conexión. Revisa tu internet.' : error.message };
+      if (!data || data.length === 0) return { error: 'No se pudo guardar: no tienes permiso.' };
       return { error: null };
     } catch {
       return { error: 'Sin conexión. Revisa tu internet.' };

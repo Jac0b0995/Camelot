@@ -5,7 +5,8 @@ import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
 import AdminPanel from './features/admin/AdminPanel'
-import AuthGate from './features/auth/AuthGate'
+import AuthGate, { type GateContext } from './features/auth/AuthGate'
+import ProfileView from './features/profile/ProfileView'
 import ProgressionsView from './features/progressions/ProgressionsView'
 import { storageService } from './services/storageService'
 import type { KeyId, NotationMode, Theme } from './types'
@@ -23,9 +24,18 @@ function loadTheme(): Theme {
   return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-function Main({ isAdmin, nowMs }: { isAdmin: boolean; nowMs: number }) {
-  const [view, setView] = useState<'wheel' | 'progressions' | 'admin'>('wheel')
+function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
+  const [view, setView] = useState<'wheel' | 'progressions' | 'profile' | 'admin'>('wheel')
   const showAdmin = isAdmin && view === 'admin'
+  // Número guardado por el Admin en esta sesión; tiene prioridad sobre el de la puerta.
+  const [waGuardado, setWaGuardado] = useState<string | null>(null)
+  const whatsapp = waGuardado ?? adminWhatsapp
+  const vistas = [
+    'wheel',
+    'progressions',
+    ...(profile ? (['profile'] as const) : []),
+    ...(isAdmin ? (['admin'] as const) : []),
+  ] as const
   const [active, setActive] = useState<KeyId>('8B')
   const [mode, setMode] = useState<NotationMode>(loadMode)
 
@@ -63,19 +73,21 @@ function Main({ isAdmin, nowMs }: { isAdmin: boolean; nowMs: number }) {
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </div>
       <nav className="flex w-full max-w-3xl gap-2" aria-label="Vistas">
-        {(isAdmin ? (['wheel', 'progressions', 'admin'] as const) : (['wheel', 'progressions'] as const)).map((v) => (
+        {vistas.map((v) => (
           <button
             key={v}
             onClick={() => setView(v)}
             aria-pressed={view === v}
-            className={`min-h-11 flex-1 rounded-xl px-3 font-semibold ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
+            className={`min-h-11 flex-1 rounded-xl px-1.5 text-xs font-semibold sm:px-3 sm:text-sm ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
           >
-            {v === 'wheel' ? 'Rueda' : v === 'progressions' ? 'Progresiones' : 'Admin'}
+            {v === 'wheel' ? 'Rueda' : v === 'progressions' ? 'Progresiones' : v === 'profile' ? 'Perfil' : 'Admin'}
           </button>
         ))}
       </nav>
       {showAdmin ? (
-        <AdminPanel nowMs={nowMs} />
+        <AdminPanel nowMs={nowMs} onWhatsappUpdated={setWaGuardado} />
+      ) : view === 'profile' && profile ? (
+        <ProfileView profile={profile} guard={guard} adminWhatsapp={whatsapp} nowMs={nowMs} />
       ) : view === 'progressions' ? (
         <ProgressionsView mode={mode} onOpenKey={openKey} />
       ) : (
@@ -93,7 +105,7 @@ function App() {
   return (
     <>
       <UpdateBanner />
-      <AuthGate>{({ isAdmin, nowMs }) => <Main isAdmin={isAdmin} nowMs={nowMs} />}</AuthGate>
+      <AuthGate>{(ctx) => <Main {...ctx} />}</AuthGate>
     </>
   )
 }
