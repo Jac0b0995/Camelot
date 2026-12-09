@@ -2,9 +2,9 @@
 
 - **Fecha de corte:** 2026-12-09
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `5ce6a9f` (`feat(theory): calibrar rigor armonico Berklee/ABRSM, regla Drop ITPRA y 6 senales crowdreading (F2-01)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 23 archivos / 248 tests Vitest OK, build OK, check:invariants OK).
-- **Fase Actual:** Fase 1 cerrada (`F1-01` verificado en `_bmad-output/v2/refs/03-monetization-gtm-study.md`) → lista para abrir Fase 2 (Épica 4A: Rigor Teórico, i18n ES/EN y Modo Cabina OLED vs. Estudio).
+- **Último commit verificado en `main`:** `ff63909` (`feat(ui): agregar i18n ES/EN, Modo Cabina OLED con Wake Lock y calibracion direccional (F2-02)`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 25 archivos / 277 tests Vitest OK, build OK, check:invariants OK).
+- **Fase Actual:** Fase 2 cerrada (F2-01 y F2-02 verificados) → lista para abrir Fase 3 (F3-01: Parser Universal Offline).
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -18,4 +18,4 @@
 - Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `500,89 kB` (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
 
 ## Siguiente Paso Único
-1. Ejecutar `F2-02`: Base i18n ES/EN + Modo Cabina OLED 375 px + Wake Lock ↔ Modo Estudio + calibración direccional de etiquetas en `keys24.ts`.
+1. Abrir la inspección en Modo Plan de `F3-01` (`libraryParser.ts` puro + fixtures reales Rekordbox/Traktor/VirtualDJ/CSV + sanitización OWASP ASVS 5.0).
