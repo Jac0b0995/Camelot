@@ -1,4 +1,5 @@
 import type { KeyData, KeyId, KeyPath, Mode } from '../types';
+import { idOf, wrap } from './theory/pitch';
 
 // Datos base: [número Camelot, modo, inglés, español, alteraciones, mood]
 type Row = [number, Mode, string, string, string, string];
@@ -42,11 +43,6 @@ const TIPS: Record<Mode, string[]> = {
     'Cuida los medios: atenúa voces/pads de la pista que sale al entrar la nueva.',
   ],
 };
-
-// Posición circular 1–12
-const wrap = (n: number): number => ((((n - 1) % 12) + 12) % 12) + 1;
-
-const idOf = (n: number, mode: Mode): KeyId => `${wrap(n)}${mode === 'major' ? 'B' : 'A'}` as KeyId;
 
 function buildPaths(n: number, mode: Mode): Record<'up' | 'continue' | 'down' | 'jump', KeyPath> {
   const other: Mode = mode === 'major' ? 'minor' : 'major';
