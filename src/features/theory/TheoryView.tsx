@@ -107,10 +107,23 @@ function Harmony({ keyId }: { keyId: KeyId }) {
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="rounded-xl bg-raised p-3 text-ink-body">
-        <p className="font-semibold">Tríadas (T tónica · S subdominante · D dominante)</p>
+        <p className="font-semibold">Tríadas y función armónica</p>
         <p className="text-ink-soft">
           {vm.triads.map((t) => `${t.roman} ${t.chord} (${t.function})`).join(' · ')}
         </p>
+        <ul className="mt-2 text-ink-soft">
+          {Object.values(vm.functions).map((f) => (
+            <li key={f.id}>
+              <b className="text-ink-body">
+                {f.id} · {f.name}:
+              </b>{' '}
+              {f.feeling}
+            </li>
+          ))}
+          <li>
+            <b className="text-ink-body">{vm.destinoAlterno.grados}:</b> {vm.destinoAlterno.explicacion}
+          </li>
+        </ul>
       </div>
       {vm.minors.map((m) => (
         <div key={m.id} className="rounded-xl bg-raised p-3 text-ink-body">
@@ -124,10 +137,12 @@ function Harmony({ keyId }: { keyId: KeyId }) {
         <ul className="text-ink-soft">
           {vm.cadences.map((c) => (
             <li key={c.id}>
-              {c.name} ({c.formula}): {c.chords[0]} → {c.chords[1]}
+              {c.name} ({c.formula}
+              {c.abrsm ? ` · ${c.abrsm}` : ''}): {c.chords[0]} → {c.chords[1]}
             </li>
           ))}
         </ul>
+        <p className="mt-2 text-ink-soft">{vm.cadenceRule}</p>
       </div>
       <div className="rounded-xl bg-raised p-3 text-ink-body">
         <p className="font-semibold">Modos</p>
@@ -171,11 +186,21 @@ function Cabina({
         </ul>
       </div>
       <div className="rounded-xl bg-raised p-3 text-ink-body">
-        <p className="font-semibold">Señales de estancamiento</p>
-        <ul className="text-ink-soft">
+        <p className="font-semibold">{vm.dropRule.titulo}</p>
+        <p className="text-ink-soft">{vm.dropRule.teoria}</p>
+        <p className="text-ink-soft">{vm.dropRule.frustra}</p>
+        <p className="text-ink-soft">{vm.dropRule.contraste}</p>
+      </div>
+      <div className="rounded-xl bg-raised p-3 text-ink-body">
+        <p className="font-semibold">6 señales de pista (Crowdreading)</p>
+        <ul className="flex flex-col gap-2 text-ink-soft">
           {vm.signals.map((s) => (
             <li key={s.id}>
-              <b className="text-ink-body">{s.titulo}:</b> {s.descripcion}
+              <b className="text-ink-body">{s.senal}</b>
+              <br />
+              Diagnóstico: {s.diagnostico}.
+              <br />
+              Acción: {s.accion}
             </li>
           ))}
         </ul>
@@ -193,6 +218,7 @@ function Cabina({
       <div className="rounded-xl bg-raised p-3 text-ink-body">
         <p className="font-semibold">Key Lock ({vm.keyLock.pct} por semitono)</p>
         <p className="text-ink-soft">{vm.keyLock.text}</p>
+        <p className="text-ink-soft">{vm.keyLock.warning}</p>
       </div>
       <div className="rounded-xl bg-raised p-3 text-ink-body">
         <label className="flex flex-col gap-1 font-semibold">

@@ -1,13 +1,21 @@
 import type { KeyId } from '../../types'
 import { getMovesForKey } from '../../data/moves'
-import { MINOR_SCALE_VARIANTS, MODAL_INTERCHANGE, MODES } from '../../data/harmony'
+import {
+  CADENCE_RULE,
+  DESTINO_ALTERNO,
+  HARMONIC_FUNCTIONS,
+  MINOR_SCALE_VARIANTS,
+  MODAL_INTERCHANGE,
+  MODES,
+} from '../../data/harmony'
 import type { ModeId } from '../../data/harmony'
 import {
   FRASEO_BLOQUES,
   KEY_LOCK,
   MEZCLA_LEJANA,
   REGLAS_BREAK,
-  SENALES_ESTANCAMIENTO,
+  REGLA_DROP_ITPRA,
+  SENALES_CROWDREADING,
   barsToSeconds,
 } from '../../data/cabina'
 import { getCadencesForKey, getDiatonicTriads, getMinorVariants, getModeInfo } from './harmonyEngine'
@@ -50,7 +58,10 @@ export function harmonyVM(keyId: KeyId) {
       ...MINOR_SCALE_VARIANTS[id],
       notes: variants[id].notes,
     })),
+    functions: HARMONIC_FUNCTIONS,
+    destinoAlterno: DESTINO_ALTERNO,
     cadences: getCadencesForKey(keyId),
+    cadenceRule: CADENCE_RULE,
     modes: MODE_IDS.map((id) => {
       const r = getModeInfo(keyId, id)
       return { id, name: MODES[id].name, mood: MODES[id].mood, tonic: r.tonic, characteristic: r.characteristic }
@@ -62,9 +73,10 @@ export function harmonyVM(keyId: KeyId) {
 export function cabinaGuideVM() {
   return {
     rules: REGLAS_BREAK,
-    signals: SENALES_ESTANCAMIENTO,
+    dropRule: REGLA_DROP_ITPRA,
+    signals: SENALES_CROWDREADING,
     farMix: MEZCLA_LEJANA,
-    keyLock: { pct: '~5,95 %', delta: KEY_LOCK.deltaRueda, text: KEY_LOCK.explicacion },
+    keyLock: { pct: '~5,95 %', delta: KEY_LOCK.deltaRueda, text: KEY_LOCK.explicacion, warning: KEY_LOCK.advertencia },
   }
 }
 

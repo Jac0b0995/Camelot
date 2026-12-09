@@ -6,7 +6,8 @@ import {
   MEZCLA_LEJANA,
   REGLAS_BREAK,
   RESCATE_3S,
-  SENALES_ESTANCAMIENTO,
+  REGLA_DROP_ITPRA,
+  SENALES_CROWDREADING,
   barsToSeconds,
   semitonesToTempoPct,
   wheelDeltaToSemitones,
@@ -61,11 +62,44 @@ describe('barsToSeconds', () => {
   });
 });
 
+describe('Crowdreading y regla de Drop ITPRA', () => {
+  it('cada señal tiene señal, diagnóstico y acción no vacíos', () => {
+    for (const s of SENALES_CROWDREADING) {
+      expect(s.senal.length).toBeGreaterThan(0);
+      expect(s.diagnostico.length).toBeGreaterThan(0);
+      expect(s.accion.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('ITPRA: frustra aterrizar lejos y propone relativa 8A ↔ 8B', () => {
+    expect(REGLA_DROP_ITPRA.frustra).toMatch(/Ebm/);
+    expect(REGLA_DROP_ITPRA.contraste).toMatch(/8A ↔ 8B/);
+  });
+});
+
+describe('Pitch +7 / ~6 % sin Key Lock', () => {
+  it('~6 % = 1 semitono = +7 pasos (8A → 3A)', () => {
+    expect(semitonesToTempoPct(1)).toBeCloseTo(KEY_LOCK.pitchPorSemitonoPct, 1);
+    expect(semitonesToTempoPct(0.5)).toBeCloseTo(KEY_LOCK.mitadCaminoPct, 0);
+    expect(((8 - 1 + KEY_LOCK.deltaRueda) % 12) + 1).toBe(3);
+  });
+
+  it('+2 pasos de rueda = tono entero (2 semitonos)', () => {
+    expect(wheelDeltaToSemitones(KEY_LOCK.deltaTonoEntero)).toBe(2);
+  });
+
+  it('incluye la advertencia de artefactos de Key Lock', () => {
+    expect(KEY_LOCK.advertencia).toMatch(/artefactos/);
+    expect(KEY_LOCK.explicacion).toMatch(/\+7/);
+  });
+});
+
 describe('estructura de la guía', () => {
   it('tiene el número esperado de elementos', () => {
     expect(RESCATE_3S).toHaveLength(3);
     expect(REGLAS_BREAK).toHaveLength(3);
-    expect(SENALES_ESTANCAMIENTO).toHaveLength(4);
+    expect(SENALES_CROWDREADING).toHaveLength(6);
+    expect(new Set(SENALES_CROWDREADING.map((s) => s.id)).size).toBe(6);
     expect(MEZCLA_LEJANA).toHaveLength(3);
     expect(FRASEO_BLOQUES).toEqual([8, 16, 32]);
     expect(new Set(REGLAS_BREAK.map((r) => r.id)).size).toBe(3);
@@ -78,7 +112,7 @@ describe('estructura de la guía', () => {
       else if (Array.isArray(v)) v.forEach(recoger);
       else if (v && typeof v === 'object') Object.values(v).forEach(recoger);
     };
-    recoger([RESCATE_3S, REGLAS_BREAK, SENALES_ESTANCAMIENTO, MEZCLA_LEJANA, KEY_LOCK, FRASEO_EXPLICACION]);
+    recoger([RESCATE_3S, REGLAS_BREAK, SENALES_CROWDREADING, REGLA_DROP_ITPRA, MEZCLA_LEJANA, KEY_LOCK, FRASEO_EXPLICACION]);
     expect(textos.length).toBeGreaterThan(0);
     for (const t of textos) {
       expect(t.trim().length).toBeGreaterThan(0);

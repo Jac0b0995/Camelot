@@ -12,10 +12,21 @@ export interface ReglaBreak {
   razon: string;
 }
 
-export interface SenalEstancamiento {
-  id: 'adaptacion-auditiva' | 'publico-celular' | 'techo-energetico' | 'master-reflejo';
+/** Señal de pista (Crowdreading): qué se ve, qué significa y qué hacer. */
+export interface SenalCrowdreading {
+  id: 'balanceo-grave' | 'frente-denso' | 'dispersion' | 'break-distraido' | 'drop-indiferente' | 'silencio-atento';
+  senal: string;
+  diagnostico: string;
+  accion: string;
+}
+
+/** Regla de Drop basada en ITPRA (Huron): Tensión-Predicción-Reacción. */
+export interface ReglaDropItpra {
+  id: 'drop-itpra';
   titulo: string;
-  descripcion: string;
+  teoria: string;
+  frustra: string;
+  contraste: string;
 }
 
 /** Protocolo de Rescate en 3 segundos. */
@@ -60,27 +71,56 @@ export const REGLAS_BREAK: readonly ReglaBreak[] = [
   },
 ];
 
-/** Señales de estancamiento armónico (a los 20–30 min). */
-export const SENALES_ESTANCAMIENTO: readonly SenalEstancamiento[] = [
+/** Regla de Drop ITPRA (David Huron). */
+export const REGLA_DROP_ITPRA: ReglaDropItpra = {
+  id: 'drop-itpra',
+  titulo: 'Regla de Drop (ITPRA)',
+  teoria:
+    'El build-up crea tensión y el cerebro predice la resolución en I (ej. Am). El drop es la reacción a esa predicción.',
+  frustra:
+    'Si el build-up exigía resolver en I y aterrizas en una tonalidad distante (ej. Ebm), frustras la predicción del público.',
+  contraste:
+    'Cambia a la relativa (8A ↔ 8B, mismas 7 notas) o ejecuta una modulación preparada al inicio de una nueva sección: así el drop es un golpe narrativo de contraste.',
+};
+
+/** 6 señales de Crowdreading: observar, diagnosticar y actuar. */
+export const SENALES_CROWDREADING: readonly SenalCrowdreading[] = [
   {
-    id: 'adaptacion-auditiva',
-    titulo: 'Adaptación auditiva',
-    descripcion: 'Llevas mucho tiempo en la misma zona de la rueda y el oído ya no percibe cambio.',
+    id: 'balanceo-grave',
+    senal: 'Balanceo rítmico en los pies y avance hacia el centro al caer el grave',
+    diagnostico: 'Respuesta física genuina a la frecuencia y al groove',
+    accion: 'Sostener el hilo armónico actual y dosificar la tensión hacia el siguiente capítulo.',
   },
   {
-    id: 'publico-celular',
-    titulo: 'Público mirando el celular',
-    descripcion: 'En el break la gente baja la atención a la pantalla en vez de esperar el drop.',
+    id: 'frente-denso',
+    senal: 'Zona frontal densa, saltos sincronizados y coros espontáneos',
+    diagnostico: 'Alta confianza colectiva y máximo nivel de implicación',
+    accion: 'Aprovechar la anticipación acumulada para descargar un tema clave o una resolución limpia.',
   },
   {
-    id: 'techo-energetico',
-    titulo: 'Drops sin reacción',
-    descripcion: 'Los drops llegan pero no suben la respuesta: hay un techo energético.',
+    id: 'dispersion',
+    senal: 'Baile intenso seguido de dispersión hacia barra o salida',
+    diagnostico: 'Fatiga por escalada demasiado rápida o falta de respiro',
+    accion: 'No subir volumen ni BPM; descender a un groove respirable y reducir densidad rítmica.',
   },
   {
-    id: 'master-reflejo',
-    titulo: 'Subir el máster por reflejo',
-    descripcion: 'Más volumen genera fatiga auditiva, no dinámica. Mejor cambia de zona armónica.',
+    id: 'break-distraido',
+    senal: 'Conversaciones, brazos cruzados o teléfonos levantados en el break',
+    diagnostico: 'Caída de tensión narrativa o estancamiento de color armónico',
+    accion:
+      'Reenganchar con un giro de color (A hacia B, o +2), una vocal reconocible o un emergency booster.',
+  },
+  {
+    id: 'drop-indiferente',
+    senal: 'Indiferencia ante un drop o éxito conocido',
+    diagnostico: 'Techo energético previo o selección ajena al momento de la sala',
+    accion: 'Reestablecer un pulso físico sencillo y reconstruir confianza en bloque sin cambios desesperados.',
+  },
+  {
+    id: 'silencio-atento',
+    senal: 'Silencio atento y cambio en la cadencia del baile tras un giro',
+    diagnostico: 'La pista está siendo desafiada creativamente, no perdida',
+    accion: 'Mantener la calma y observar la tendencia durante dos o tres temas antes de corregir.',
   },
 ];
 
@@ -108,9 +148,15 @@ export const MEZCLA_LEJANA: readonly PasoGuia[] = [
 export const KEY_LOCK = {
   /** Pasos de rueda Camelot equivalentes a 1 semitono. */
   deltaRueda: 7,
+  /** Pasos de rueda equivalentes a un tono entero (2 semitonos). */
+  deltaTonoEntero: 2,
   pitchPorSemitonoPct: 5.95,
+  /** Pitch a mitad de camino entre dos tonalidades. */
+  mitadCaminoPct: 3,
   explicacion:
-    'Sin Key Lock (Master Tempo), cada ~5,95 % de pitch sube la tonalidad 1 semitono, que en la rueda Camelot es +7. Con Key Lock el tempo cambia sin mover la tonalidad.',
+    'Con Key Lock (Master Tempo) desactivado, ~6 % (~5,95 %) de pitch equivale a 1 semitono = +7 posiciones en Camelot (ej. +6 % convierte 8A en 3A). Un ~3 % deja el tema a mitad de camino entre dos tonalidades. +2 pasos en la rueda equivalen a un tono entero (2 semitonos).',
+  advertencia:
+    'Activar Key Lock congela la tonalidad al cambiar el BPM, pero el estiramiento temporal introduce artefactos en voces y transientes al superar márgenes moderados (como ±6 % en reproductores Nexus).',
 } as const;
 
 /** Bloques de fraseo en compases (4/4). */

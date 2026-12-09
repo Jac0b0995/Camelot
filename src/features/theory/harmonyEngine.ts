@@ -11,9 +11,10 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
 
+// Berklee/ABRSM: S = ii/IV (iv); iii/vi (III/VI) son sustitutos de tónica y destino de cadencia rota.
 const MAJOR_FUNCTIONS: HarmonicFunction[] = ['T', 'S', 'T', 'S', 'D', 'T', 'D'];
-// Menor natural: v = D débil, VII = subtónica (D débil, sin sensible), VI = S.
-const MINOR_FUNCTIONS: HarmonicFunction[] = ['T', 'S', 'T', 'S', 'D', 'S', 'D'];
+// Menor natural: v = D débil, VII = subtónica (D débil, sin sensible), III/VI = T (destino alterno).
+const MINOR_FUNCTIONS: HarmonicFunction[] = ['T', 'S', 'T', 'S', 'D', 'T', 'D'];
 
 /** KeyId cuya tónica tiene ese pitch class y el modo dado. */
 function keyFromPc(pc: number, mode: Mode): KeyId {
@@ -142,6 +143,7 @@ export interface CadenceChords {
   id: CadenceId;
   name: string;
   formula: string;
+  abrsm: string | null;
   romans: [string, string];
   chords: [string, string];
 }
@@ -168,6 +170,7 @@ export function getCadencesForKey(keyId: KeyId): CadenceChords[] {
       id,
       name: CADENCES[id].name,
       formula: CADENCES[id].formula,
+      abrsm: CADENCES[id].abrsm,
       romans: [a.roman, b.roman],
       chords: [a.chord, b.chord],
     };

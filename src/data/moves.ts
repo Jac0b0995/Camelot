@@ -115,7 +115,7 @@ export const MIX_MOVES: readonly MixMove[] = [
     delta: 7,
     flipsLetter: false,
     emotion: 'Tensión creciente tipo "tiburón": el cambio se siente y se nota.',
-    eqTechnique: 'Sube el pitch de forma gradual o corta en seco; usa pocas capas melódicas.',
+    eqTechnique: 'Sube el pitch ~6 % sin Key Lock (= +1 semitono) de forma gradual o corta en seco; usa pocas capas melódicas.',
   },
 ];
 

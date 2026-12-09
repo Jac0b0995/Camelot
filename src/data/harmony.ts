@@ -15,23 +15,30 @@ export interface HarmonicFunctionInfo {
 export const HARMONIC_FUNCTIONS: Record<HarmonicFunction, HarmonicFunctionInfo> = {
   T: {
     id: 'T',
-    name: 'Tónica',
-    feeling: 'Reposo, estabilidad, sensación de "hogar".',
+    name: 'Tónica (I, i)',
+    feeling: 'Reposo y estabilidad: la sensación de "hogar".',
     electronicUse: 'Base de intros, finales y sostén del groove; aquí la pista se siente asentada.',
   },
   S: {
     id: 'S',
-    name: 'Subdominante',
-    feeling: 'Movimiento suave, apertura, se aleja del reposo sin tensión fuerte.',
+    name: 'Subdominante / Predominante (ii, IV; iv en menor)',
+    feeling: 'Se aleja de la estabilidad y prepara la tensión; todavía no es el clímax.',
     electronicUse: 'Sube la expectativa en la subida de un build o en el pre-drop sin llegar al clímax.',
   },
   D: {
     id: 'D',
-    name: 'Dominante',
-    feeling: 'Tensión que pide resolver de vuelta a la tónica.',
+    name: 'Dominante (V, V7, vii° con sensible elevada)',
+    feeling: 'Máxima tensión direccional: pide resolver de vuelta a la tónica (I).',
     electronicUse: 'Ideal para risers y últimos compases del break antes de que entre el drop.',
   },
 };
+
+/** vi (VI en menor) y III: destino alternativo de resolución; no empujan hacia la dominante como ii y IV. */
+export const DESTINO_ALTERNO = {
+  grados: 'vi (VI en menor) / III-7',
+  explicacion:
+    'Son destinos alternativos de resolución en cadencias rotas (V → vi, o V7/I → III-7). Suenan estables como la tónica, pero no impulsan hacia la dominante como sí lo hacen ii y IV.',
+} as const;
 
 export interface MinorVariantInfo {
   id: MinorVariantId;
@@ -45,13 +52,15 @@ export const MINOR_SCALE_VARIANTS: Record<MinorVariantId, MinorVariantInfo> = {
     id: 'natural',
     name: 'Menor natural (eólica)',
     change: 'Es la escala base: no se altera ningún grado.',
-    effect: 'Oscura y estable; el v menor da una dominante suave, típica de techno y melodic house.',
+    effect:
+      'El 5.º grado es menor (ej. Em en La menor): evita la sensible y favorece un pulso circular e hipnótico, típico de techno y melodic house.',
   },
   harmonic: {
     id: 'harmonic',
     name: 'Menor armónica',
-    change: 'Sube el 7.º grado medio tono; así aparece la sensible y el acorde V pasa a mayor.',
-    effect: 'Tensión dramática y sabor árabe/oriental; la dominante empuja fuerte hacia la tónica.',
+    change:
+      'Eleva medio tono el 7.º grado (ej. G → G# en La menor); así aparece la sensible y el 5.º grado pasa a mayor o a séptima dominante (E o E7).',
+    effect: 'Tensión dramática y sabor árabe/oriental; la dominante tiene fuerte atracción direccional hacia la tónica.',
   },
   melodic: {
     id: 'melodic',
@@ -65,32 +74,42 @@ export interface CadenceInfo {
   id: CadenceId;
   name: string;
   formula: string;
+  /** Nombre ABRSM en inglés (null si ABRSM no usa uno propio aquí). */
+  abrsm: string | null;
   effect: string;
 }
+
+/** Regla común a todas las cadencias (ABRSM). */
+export const CADENCE_RULE =
+  'Una cadencia solo ocurre al cierre de un pensamiento musical, en un reposo o pausa. En menor, localiza primero la sensible elevada para identificar el grado dominante.';
 
 export const CADENCES: Record<CadenceId, CadenceInfo> = {
   authentic: {
     id: 'authentic',
-    name: 'Auténtica',
+    name: 'Auténtica (perfecta)',
     formula: 'V → I',
+    abrsm: 'perfect cadence',
     effect: 'Cierre firme: perfecta para el aterrizaje del drop o el final de una sección.',
   },
   plagal: {
     id: 'plagal',
     name: 'Plagal',
     formula: 'IV → I',
+    abrsm: null,
     effect: 'Cierre suave ("amén"); sirve para bajar la energía en un outro o un break emotivo.',
   },
   half: {
     id: 'half',
-    name: 'Semicadencia',
+    name: 'Semicadencia (imperfecta)',
     formula: '→ V',
+    abrsm: 'imperfect cadence',
     effect: 'Queda abierta y en suspenso; excelente para mantener la tensión antes del drop.',
   },
   deceptive: {
     id: 'deceptive',
-    name: 'Rota',
-    formula: 'V → VI',
+    name: 'Rota (interrumpida)',
+    formula: 'V → vi (VI en menor)',
+    abrsm: 'interrupted cadence',
     effect: 'Sorpresa: se espera la tónica y llega otro acorde; engaña al público en un break.',
   },
 };

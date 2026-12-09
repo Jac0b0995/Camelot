@@ -21,6 +21,11 @@ describe('getDiatonicTriads', () => {
     expect(t[6].function).toBe('D');
     expect(t[2].function).toBe('T');
   });
+
+  it('8A: ii/iv = S; III y VI son T (destino alterno), no S', () => {
+    const t = getDiatonicTriads('8A');
+    expect(t.map((x) => x.function)).toEqual(['T', 'S', 'T', 'S', 'D', 'T', 'D']);
+  });
 });
 
 describe('getMinorVariants', () => {

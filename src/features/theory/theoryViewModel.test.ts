@@ -51,10 +51,12 @@ describe('harmonyVM', () => {
 })
 
 describe('cabinaGuideVM', () => {
-  it('3 reglas, 4 señales, mezcla y Key Lock', () => {
+  it('3 reglas, 6 señales, regla ITPRA, mezcla y Key Lock', () => {
     const vm = cabinaGuideVM()
     expect(vm.rules).toHaveLength(3)
-    expect(vm.signals).toHaveLength(4)
+    expect(vm.signals).toHaveLength(6)
+    expect(vm.dropRule.id).toBe('drop-itpra')
+    expect(vm.keyLock.warning).toMatch(/Key Lock/)
     expect(vm.farMix).toHaveLength(3)
     expect(vm.keyLock.pct).toBe('~5,95 %')
   })

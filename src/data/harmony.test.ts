@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   CADENCES,
+  CADENCE_RULE,
+  DESTINO_ALTERNO,
   HARMONIC_FUNCTIONS,
   MINOR_SCALE_VARIANTS,
   MODAL_INTERCHANGE,
@@ -13,7 +15,7 @@ function allTexts(): string[] {
     if (typeof v === 'string') out.push(v);
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
-  [HARMONIC_FUNCTIONS, MINOR_SCALE_VARIANTS, CADENCES, MODES, MODAL_INTERCHANGE].forEach(walk);
+  [HARMONIC_FUNCTIONS, MINOR_SCALE_VARIANTS, CADENCES, CADENCE_RULE, DESTINO_ALTERNO, MODES, MODAL_INTERCHANGE].forEach(walk);
   return out;
 }
 
@@ -36,6 +38,27 @@ describe('harmony data', () => {
       expect(t).not.toMatch(/\S+@\S+\.\S+/);
       expect(t).not.toMatch(/\+?\d[\d\s-]{7,}\d/);
     });
+  });
+
+  it('Berklee: S = ii/IV, D = V/V7/vii°, y vi/III es destino alterno', () => {
+    expect(HARMONIC_FUNCTIONS.S.name).toMatch(/ii, IV/);
+    expect(HARMONIC_FUNCTIONS.D.name).toMatch(/vii°/);
+    expect(DESTINO_ALTERNO.explicacion).toMatch(/V → vi/);
+    expect(DESTINO_ALTERNO.explicacion).toMatch(/III-7/);
+  });
+
+  it('ABRSM: nombres de cadencia y regla de cierre/sensible', () => {
+    expect(CADENCES.authentic.abrsm).toBe('perfect cadence');
+    expect(CADENCES.half.abrsm).toBe('imperfect cadence');
+    expect(CADENCES.deceptive.abrsm).toBe('interrupted cadence');
+    expect(CADENCE_RULE).toMatch(/cierre/);
+    expect(CADENCE_RULE).toMatch(/sensible elevada/);
+  });
+
+  it('menor natural (v menor) vs armónica (7.º elevado, V mayor/V7)', () => {
+    expect(MINOR_SCALE_VARIANTS.natural.effect).toMatch(/5\.º grado es menor/);
+    expect(MINOR_SCALE_VARIANTS.harmonic.change).toMatch(/G → G#/);
+    expect(MINOR_SCALE_VARIANTS.harmonic.change).toMatch(/E o E7/);
   });
 
   it('cada modo tiene 7 pasos y offset padre coherente', () => {
