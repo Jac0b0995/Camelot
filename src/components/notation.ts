@@ -25,6 +25,12 @@ export function formatKey(key: KeyData, mode: NotationMode): KeyLabel {
   }
 }
 
+/** Divide "La♭ menor" → { root: "La♭", quality: "menor" } para la etiqueta central. */
+export function splitCenterLabel(name: string): { root: string; quality: string } {
+  const m = /^(.+) (mayor|menor|major|minor)$/.exec(name);
+  return m ? { root: m[1], quality: m[2] } : { root: name, quality: '' };
+}
+
 /** Abrevia "La♭ menor" → "La♭m", "Ab major" → "Ab". */
 function shortName(name: string): string {
   return name.replace(/ (menor|minor)$/, 'm').replace(/ (mayor|major)$/, '');

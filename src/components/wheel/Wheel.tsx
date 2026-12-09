@@ -1,6 +1,6 @@
 import { KEYS_BY_ID } from '../../data/keys24';
 import type { KeyId, NotationMode } from '../../types';
-import { formatKey, formatKeyShort } from '../notation';
+import { formatKey, formatKeyShort, splitCenterLabel } from '../notation';
 import { CENTER, R_INNER, SEGMENTS, WHEEL_SIZE } from './wheelGeometry';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
 export default function Wheel({ active, onSelect, mode }: Props) {
   const current = KEYS_BY_ID[active];
   const center = formatKey(current, mode);
+  const classic = splitCenterLabel(current.classicEs);
 
   return (
     <svg
@@ -70,17 +71,27 @@ export default function Wheel({ active, onSelect, mode }: Props) {
         );
       })}
       <circle cx={CENTER} cy={CENTER} r={R_INNER - 6} className="fill-hub" />
-      <text
-        x={CENTER}
-        y={CENTER + 6}
-        textAnchor="middle"
-        className="fill-accent-text text-[34px] font-extrabold"
-      >
-        {center.primary}
-      </text>
-      <text x={CENTER} y={CENTER + 24} textAnchor="middle" className="fill-ink-soft text-[12px]">
-        {mode === 'dual' ? `${current.openKey} · ${current.classicEs}` : center.secondary}
-      </text>
+      {mode === 'classic' ? (
+        <text x={CENTER} y={CENTER} textAnchor="middle">
+          <tspan x={CENTER} dy="2" className="fill-accent-text text-[30px] font-extrabold">{classic.root}</tspan>
+          <tspan x={CENTER} dy="22" className="fill-ink-soft text-[14px]">{classic.quality}</tspan>
+        </text>
+      ) : mode === 'dual' ? (
+        <text x={CENTER} y={CENTER} textAnchor="middle">
+          <tspan x={CENTER} dy="-6" className="fill-accent-text text-[30px] font-extrabold">{current.id}</tspan>
+          <tspan x={CENTER} dy="20" className="fill-ink-soft text-[12px]">{current.openKey}</tspan>
+          <tspan x={CENTER} dy="16" className="fill-ink-soft text-[11px]">{current.classicEs}</tspan>
+        </text>
+      ) : (
+        <text
+          x={CENTER}
+          y={CENTER + 12}
+          textAnchor="middle"
+          className="fill-accent-text text-[34px] font-extrabold"
+        >
+          {center.primary}
+        </text>
+      )}
     </svg>
   );
 }

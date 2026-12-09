@@ -45,7 +45,7 @@ export default function TheoryView({ keyId, mode, onSelectKey }: Props) {
         <select
           value={keyId}
           onChange={(e) => onSelectKey(e.target.value as KeyId)}
-          className="min-h-11 rounded-xl bg-raised px-3 text-sm text-ink-body"
+          className="min-h-11 rounded-xl bg-raised px-3 text-base text-ink-body"
         >
           {KEYS_24.map((k) => (
             <option key={k.id} value={k.id}>
@@ -202,7 +202,7 @@ function Cabina({
             onChange={(e) => setBpmText(e.target.value)}
             inputMode="numeric"
             aria-invalid={bpm === null}
-            className="min-h-11 rounded-xl bg-surface px-3 text-sm text-ink"
+            className="min-h-11 rounded-xl bg-surface px-3 text-base text-ink"
           />
         </label>
         {bpm === null ? (
