@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { KEYS_BY_ID } from '../../data/keys24';
+import { useT } from '../../i18n/langContext';
+import { fmt } from '../../i18n/i18n';
 import type { MoveId, RiskLevel } from '../../data/moves';
 import { enharmonicLabel, groupMovesByRisk, rescueSteps, toggleExpanded } from '../../features/cabina/cabinaViewModel';
 import type { KeyId, NotationMode } from '../../types';
@@ -9,6 +11,8 @@ interface Props {
   active: KeyId;
   onSelect: (id: KeyId) => void;
   mode: NotationMode;
+  /** En Cabina el rescate vive en la vista principal. */
+  hideRescue?: boolean;
 }
 
 const RISK_BORDER: Record<RiskLevel, string> = {
@@ -23,7 +27,8 @@ interface UiState {
   rescue: boolean;
 }
 
-export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
+export default function ActiveKeyCard({ active, onSelect, mode, hideRescue = false }: Props) {
+  const { t } = useT();
   const key = KEYS_BY_ID[active];
   const head = formatKey(key, mode);
   const enh = enharmonicLabel(key.id);
@@ -37,7 +42,7 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
   return (
     <section
       className="w-full max-w-md rounded-2xl bg-surface p-5 text-ink"
-      aria-label={`Tarjeta de ${key.id}`}
+      aria-label={fmt(t.card.aria, { key: key.id })}
     >
       <header className="mb-3">
         <div className="flex items-start justify-between gap-3">
@@ -51,30 +56,32 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
                 {key.classicEs} · {key.classicEn}
               </p>
             )}
-            {enh && <p className="text-sm text-ink-soft">Enarmónica: {enh}</p>}
+            {enh && <p className="text-sm text-ink-soft">{fmt(t.card.enharmonic, { value: enh })}</p>}
           </div>
+          {!hideRescue && (
           <button
             type="button"
             onClick={() => patch({ rescue: !current.rescue })}
             aria-expanded={current.rescue}
             className="min-h-11 shrink-0 touch-manipulation rounded-xl bg-red-600 px-3 text-sm font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
           >
-            🆘 Rescate 3 s
+            {t.card.rescue}
           </button>
+          )}
         </div>
         <p className="text-sm text-ink-soft">
-          {key.accidentals} · {key.mood}
+          {key.accidentals} · {t.mood[key.id]}
         </p>
       </header>
 
-      {current.rescue && (
+      {current.rescue && !hideRescue && (
         <ol className="mb-4 space-y-2 rounded-xl bg-raised p-3 text-sm text-ink-body">
           {rescueSteps().map((p) => (
             <li key={p.paso}>
               <span className="font-bold text-ink">
-                {p.paso}. {p.titulo}
+                {p.paso}. {t.rescue[p.paso - 1].titulo}
               </span>
-              <span className="block">{p.accion}</span>
+              <span className="block">{t.rescue[p.paso - 1].accion}</span>
             </li>
           ))}
         </ol>
@@ -82,10 +89,10 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
 
       <div className="mb-4 space-y-3">
         {groups.map((g) => (
-          <div key={g.risk} role="group" aria-label={`Movimientos ${g.title}`}>
+          <div key={g.risk} role="group" aria-label={fmt(t.card.movesAria, { title: t.risk[g.risk] })}>
             <h3 className="mb-1 text-sm font-semibold text-ink-soft">
               <span aria-hidden="true">{g.icon} </span>
-              {g.title} · {g.range}
+              {t.risk[g.risk]} · {g.range}
             </h3>
             <div className="grid grid-cols-2 gap-2">
               {g.chips.map((c) => {
@@ -102,7 +109,7 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
                       className="flex min-h-11 w-full touch-manipulation items-center justify-between gap-2 rounded-xl px-3 py-1 text-left hover:bg-raised-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-xs text-ink-soft">{c.label}</span>
+                        <span className="block line-clamp-2 text-xs leading-snug text-ink-soft">{t.moves[c.moveId].label}</span>
                         <span className="block text-lg font-bold leading-tight text-accent-text">
                           {formatKey(KEYS_BY_ID[c.toKey], mode).primary}
                         </span>
@@ -111,17 +118,17 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
                     </button>
                     {open && (
                       <div className="space-y-2 px-3 pb-3 text-sm text-ink-body">
-                        <p>{c.emotion}</p>
+                        <p>{t.moves[c.moveId].emotion}</p>
                         <p>
-                          <span className="font-semibold text-ink">EQ: </span>
-                          {c.eq}
+                          <span className="font-semibold text-ink">{t.card.eq}</span>
+                          {t.moves[c.moveId].eq}
                         </p>
                         <button
                           type="button"
                           onClick={() => onSelect(c.toKey)}
                           className="min-h-11 w-full touch-manipulation rounded-xl bg-accent px-3 text-sm font-bold text-accent-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                         >
-                          Ir a {formatKey(KEYS_BY_ID[c.toKey], mode).primary}
+                          {fmt(t.card.goTo, { key: formatKey(KEYS_BY_ID[c.toKey], mode).primary })}
                         </button>
                       </div>
                     )}
@@ -134,7 +141,7 @@ export default function ActiveKeyCard({ active, onSelect, mode }: Props) {
       </div>
 
       <ul className="list-disc space-y-1 pl-5 text-sm text-ink-body">
-        {key.tips.map((tip) => (
+        {t.tips[key.mode].map((tip) => (
           <li key={tip}>{tip}</li>
         ))}
       </ul>

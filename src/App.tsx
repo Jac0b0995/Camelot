@@ -4,6 +4,14 @@ import UpdateBanner from './components/UpdateBanner'
 import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
+import CabinaView from './features/cabina/CabinaView'
+import ModeToggle from './features/mode/ModeToggle'
+import { APP_MODE_KEY, parseAppMode, themeClasses, type AppMode } from './features/mode/appMode'
+import { useWakeLock } from './features/mode/useWakeLock'
+import LangToggle from './components/header/LangToggle'
+import LangProvider from './i18n/LangProvider'
+import { useT } from './i18n/langContext'
+import { fmt } from './i18n/i18n'
 import AuthGate, { type GateContext } from './features/auth/AuthGate'
 import {
   PROG_CTX_KEY,
@@ -22,13 +30,14 @@ const ProgressionsView = lazy(() => import('./features/progressions/Progressions
 const TheoryView = lazy(() => import('./features/theory/TheoryView'))
 
 function VistaFallback() {
+  const { t } = useT()
   return (
     <div
       role="status"
       aria-live="polite"
       className="flex min-h-[50vh] w-full max-w-3xl items-center justify-center text-sm text-ink-body"
     >
-      Cargando…
+      {t.common.loading}
     </div>
   )
 }
@@ -47,6 +56,7 @@ function loadTheme(): Theme {
 }
 
 function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
+  const { t } = useT()
   const [view, setView] = useState<'wheel' | 'progressions' | 'theory' | 'profile' | 'admin'>('wheel')
   const [progCtx, setProgCtx] = useState<ProgCtx | null>(() =>
     parseContext(storageService.get<unknown>(PROG_CTX_KEY)),
@@ -67,11 +77,24 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
 
   const [theme, setTheme] = useState<Theme>(loadTheme)
 
+  const [appMode, setAppMode] = useState<AppMode>(() =>
+    parseAppMode(storageService.get<string>(APP_MODE_KEY)),
+  )
+  const cabina = appMode === 'cabina'
+  const wake = useWakeLock(cabina)
+
   useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('light', theme === 'light')
-    root.classList.toggle('dark', theme === 'dark')
-  }, [theme])
+    const c = themeClasses(appMode, theme)
+    root.classList.toggle('light', c.light)
+    root.classList.toggle('dark', c.dark)
+    root.classList.toggle('oled', c.oled)
+  }, [appMode, theme])
+
+  const changeAppMode = (m: AppMode) => {
+    setAppMode(m)
+    storageService.set(APP_MODE_KEY, m)
+  }
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark'
@@ -94,14 +117,6 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
     storageService.remove(PROG_CTX_KEY)
   }
 
-  const VIEW_LABEL = {
-    wheel: ['Rueda', 'Rueda de tonalidades'],
-    progressions: ['Progres.', 'Progresiones'],
-    theory: ['Teoría', 'Teoría y estudio'],
-    profile: ['Perfil', 'Perfil'],
-    admin: ['Admin', 'Panel de administración'],
-  } as const
-
   const changeMode = (m: NotationMode) => {
     setMode(m)
     storageService.set('notation', m)
@@ -109,22 +124,24 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
 
   return (
     <main className="flex min-h-screen flex-col items-center gap-4 bg-app p-4">
+      <ModeToggle appMode={appMode} onChange={changeAppMode} />
       <div className="flex w-full max-w-3xl items-stretch gap-2">
         <div className="flex-1">
           <NotationSelector mode={mode} onChange={changeMode} />
         </div>
-        <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <LangToggle />
+        {!cabina && <ThemeToggle theme={theme} onToggle={toggleTheme} />}
       </div>
-      <nav className="flex w-full max-w-3xl gap-1.5 overflow-x-auto sm:gap-2" aria-label="Vistas">
+      <nav className="flex w-full max-w-3xl gap-1.5 overflow-x-auto sm:gap-2" aria-label={t.nav.aria}>
         {vistas.map((v) => (
           <button
             key={v}
             onClick={() => setView(v)}
             aria-pressed={view === v}
-            aria-label={VIEW_LABEL[v][1]}
+            aria-label={t.nav[v].long}
             className={`min-h-11 min-w-0 flex-1 rounded-xl px-1 text-xs font-semibold sm:px-3 sm:text-sm ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
           >
-            {VIEW_LABEL[v][0]}
+            {t.nav[v].short}
           </button>
         ))}
       </nav>
@@ -142,24 +159,28 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
             {progCtx && (
               <ProgressionBanner ctx={progCtx} onBack={() => setView('progressions')} onClose={closeCtx} />
             )}
-            <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
-              <Wheel active={active} onSelect={setActive} mode={mode} />
-              <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
-            </div>
+            {cabina ? (
+              <CabinaView active={active} onSelect={setActive} mode={mode} wake={wake} />
+            ) : (
+              <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
+                <Wheel active={active} onSelect={setActive} mode={mode} />
+                <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
+              </div>
+            )}
           </>
         )}
       </Suspense>
-      <p className="mt-auto text-xs text-ink-mute">Camelot v{__APP_VERSION__}</p>
+      <p className="mt-auto text-xs text-ink-mute">{fmt(t.common.version, { v: __APP_VERSION__ })}</p>
     </main>
   )
 }
 
 function App() {
   return (
-    <>
+    <LangProvider>
       <UpdateBanner />
       <AuthGate>{(ctx) => <Main {...ctx} />}</AuthGate>
-    </>
+    </LangProvider>
   )
 }
 

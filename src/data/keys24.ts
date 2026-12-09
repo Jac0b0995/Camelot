@@ -1,37 +1,37 @@
 import type { KeyData, KeyId, KeyPath, Mode } from '../types';
 import { idOf, wrap } from './theory/pitch';
 
-// Datos base: [número Camelot, modo, inglés, español, alteraciones, mood]
-type Row = [number, Mode, string, string, string, string];
+// Datos base: [número Camelot, modo, inglés, español, alteraciones]
+type Row = [number, Mode, string, string, string];
 
 const ROWS: Row[] = [
-  [1, 'minor', 'Ab minor', 'La♭ menor', '7♭ (o 5♯ como G♯m)', 'Oscuro y profundo'],
-  [2, 'minor', 'Eb minor', 'Mi♭ menor', '6♭', 'Tenso e hipnótico'],
-  [3, 'minor', 'Bb minor', 'Si♭ menor', '5♭', 'Sombrío y elegante'],
-  [4, 'minor', 'F minor', 'Fa menor', '4♭', 'Intenso y dramático'],
-  [5, 'minor', 'C minor', 'Do menor', '3♭', 'Serio y poderoso'],
-  [6, 'minor', 'G minor', 'Sol menor', '2♭', 'Melancólico y cálido'],
-  [7, 'minor', 'D minor', 'Re menor', '1♭', 'Emotivo y nostálgico'],
-  [8, 'minor', 'A minor', 'La menor', 'Sin alteraciones', 'Neutro y versátil'],
-  [9, 'minor', 'E minor', 'Mi menor', '1♯', 'Melódico y soñador'],
-  [10, 'minor', 'B minor', 'Si menor', '2♯', 'Emocional y contenido'],
-  [11, 'minor', 'F# minor', 'Fa♯ menor', '3♯', 'Misterioso y envolvente'],
-  [12, 'minor', 'C# minor', 'Do♯ menor', '4♯', 'Frío y futurista'],
-  [1, 'major', 'B major', 'Si mayor', '5♯', 'Brillante y abierto'],
-  [2, 'major', 'F# major', 'Fa♯ mayor', '6♯', 'Luminoso y expansivo'],
-  [3, 'major', 'Db major', 'Re♭ mayor', '5♭', 'Cálido y suave'],
-  [4, 'major', 'Ab major', 'La♭ mayor', '4♭', 'Soul y esperanzador'],
-  [5, 'major', 'Eb major', 'Mi♭ mayor', '3♭', 'Festivo y redondo'],
-  [6, 'major', 'Bb major', 'Si♭ mayor', '2♭', 'Optimista y fluido'],
-  [7, 'major', 'F major', 'Fa mayor', '1♭', 'Alegre y relajado'],
-  [8, 'major', 'C major', 'Do mayor', 'Sin alteraciones', 'Limpio y directo'],
-  [9, 'major', 'G major', 'Sol mayor', '1♯', 'Brillante y bailable'],
-  [10, 'major', 'D major', 'Re mayor', '2♯', 'Enérgico y triunfal'],
-  [11, 'major', 'A major', 'La mayor', '3♯', 'Euforia y energía alta'],
-  [12, 'major', 'E major', 'Mi mayor', '4♯', 'Explosivo y vibrante'],
+  [1, 'minor', 'Ab minor', 'La♭ menor', '7♭ (o 5♯ como G♯m)'],
+  [2, 'minor', 'Eb minor', 'Mi♭ menor', '6♭'],
+  [3, 'minor', 'Bb minor', 'Si♭ menor', '5♭'],
+  [4, 'minor', 'F minor', 'Fa menor', '4♭'],
+  [5, 'minor', 'C minor', 'Do menor', '3♭'],
+  [6, 'minor', 'G minor', 'Sol menor', '2♭'],
+  [7, 'minor', 'D minor', 'Re menor', '1♭'],
+  [8, 'minor', 'A minor', 'La menor', 'Sin alteraciones'],
+  [9, 'minor', 'E minor', 'Mi menor', '1♯'],
+  [10, 'minor', 'B minor', 'Si menor', '2♯'],
+  [11, 'minor', 'F# minor', 'Fa♯ menor', '3♯'],
+  [12, 'minor', 'C# minor', 'Do♯ menor', '4♯'],
+  [1, 'major', 'B major', 'Si mayor', '5♯'],
+  [2, 'major', 'F# major', 'Fa♯ mayor', '6♯'],
+  [3, 'major', 'Db major', 'Re♭ mayor', '5♭'],
+  [4, 'major', 'Ab major', 'La♭ mayor', '4♭'],
+  [5, 'major', 'Eb major', 'Mi♭ mayor', '3♭'],
+  [6, 'major', 'Bb major', 'Si♭ mayor', '2♭'],
+  [7, 'major', 'F major', 'Fa mayor', '1♭'],
+  [8, 'major', 'C major', 'Do mayor', 'Sin alteraciones'],
+  [9, 'major', 'G major', 'Sol mayor', '1♯'],
+  [10, 'major', 'D major', 'Re mayor', '2♯'],
+  [11, 'major', 'A major', 'La mayor', '3♯'],
+  [12, 'major', 'E major', 'Mi mayor', '4♯'],
 ];
 
-const TIPS: Record<Mode, string[]> = {
+export const TIPS: Record<Mode, string[]> = {
   major: [
     'Mezcla largas (16–32 compases) para mantener el ambiente festivo.',
     'Recorta graves de la pista entrante (low EQ) antes de soltar el bombo.',
@@ -74,7 +74,7 @@ function buildPaths(n: number, mode: Mode): Record<'up' | 'continue' | 'down' | 
   };
 }
 
-export const KEYS_24: KeyData[] = ROWS.map(([n, mode, en, es, acc, mood]) => ({
+export const KEYS_24: KeyData[] = ROWS.map(([n, mode, en, es, acc]) => ({
   id: idOf(n, mode),
   mode,
   classicEn: en,
@@ -82,7 +82,6 @@ export const KEYS_24: KeyData[] = ROWS.map(([n, mode, en, es, acc, mood]) => ({
   // Open Key: 8B (Do mayor) = 1d, 8A (La menor) = 1m
   openKey: `${wrap(n + 5)}${mode === 'major' ? 'd' : 'm'}`,
   accidentals: acc,
-  mood,
   paths: buildPaths(n, mode),
   tips: TIPS[mode],
 }));

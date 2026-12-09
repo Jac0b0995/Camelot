@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KEYS_BY_ID } from '../../data/keys24';
 import { applyMove, MIX_MOVES, riskFromShared } from '../../data/moves';
 import type { KeyId } from '../../types';
-import { enharmonicLabel, groupMovesByRisk, rescueSteps, toggleExpanded } from './cabinaViewModel';
+import { cabinaHero, enharmonicLabel, groupMovesByRisk, rescueSteps, toggleExpanded } from './cabinaViewModel';
 
 const ALL = Object.keys(KEYS_BY_ID) as KeyId[];
 
@@ -69,5 +69,22 @@ describe('rescueSteps y toggleExpanded', () => {
     expect(toggleExpanded(null, 'same')).toBe('same');
     expect(toggleExpanded('same', 'relative')).toBe('relative');
     expect(toggleExpanded('relative', 'relative')).toBeNull();
+  });
+});
+
+describe('cabinaHero (regla de 3 datos)', () => {
+  it('las 24 tonalidades: acción segura hacia otra tonalidad', () => {
+    for (const id of ALL) {
+      const h = cabinaHero(id);
+      expect(h.keyId).toBe(id);
+      expect(h.action.toKey).not.toBe(id);
+      const applied = applyMove(id, MIX_MOVES.find((m) => m.id === h.action.moveId)!);
+      expect(applied.riskLevel).toBe('safe');
+      expect(applied.toKey).toBe(h.action.toKey);
+    }
+  });
+  it('prefiere subir por quinta cuando es seguro', () => {
+    expect(cabinaHero('8B').action.moveId).toBe('fifth-up');
+    expect(cabinaHero('8B').action.toKey).toBe('9B');
   });
 });

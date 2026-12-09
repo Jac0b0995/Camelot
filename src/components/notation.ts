@@ -5,12 +5,8 @@ export interface KeyLabel {
   secondary: string;
 }
 
-export const NOTATION_OPTIONS: { mode: NotationMode; label: string; hint: string }[] = [
-  { mode: 'dual', label: 'Doble', hint: 'Camelot + Open Key' },
-  { mode: 'camelot', label: 'Camelot', hint: 'Rekordbox / Serato / VDJ' },
-  { mode: 'openkey', label: 'Open Key', hint: 'Traktor' },
-  { mode: 'classic', label: 'Clásica', hint: 'Teoría musical' },
-];
+/** Modos de nomenclatura; las etiquetas viven en el diccionario i18n. */
+export const NOTATION_MODES: readonly NotationMode[] = ['dual', 'camelot', 'openkey', 'classic'];
 
 export function formatKey(key: KeyData, mode: NotationMode): KeyLabel {
   switch (mode) {

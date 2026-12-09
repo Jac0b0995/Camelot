@@ -66,3 +66,30 @@ export function rescueSteps(): readonly PasoGuia[] {
 export function toggleExpanded(current: MoveId | null, id: MoveId): MoveId | null {
   return current === id ? null : id;
 }
+
+/** Orden de preferencia de la acción sugerida en Cabina (avanzar el set con seguridad). */
+const HERO_PRIORITY: readonly MoveId[] = ['fifth-up', 'relative', 'diagonal-up', 'fifth-down'];
+
+export interface CabinaHero {
+  keyId: KeyId;
+  /** Única acción física sugerida: siempre de riesgo seguro y hacia otra tonalidad. */
+  action: MoveChip;
+}
+
+/** Los 3 datos de Cabina: tonalidad, intención (se resuelve por id en i18n) y 1 acción. */
+export function cabinaHero(keyId: KeyId): CabinaHero {
+  const safe = getMovesForKey(keyId).filter((m) => m.riskLevel === 'safe' && m.toKey !== keyId);
+  const pick =
+    HERO_PRIORITY.map((id) => safe.find((m) => m.move.id === id)).find(Boolean) ?? safe[0];
+  return {
+    keyId,
+    action: {
+      moveId: pick.move.id,
+      label: pick.move.label,
+      toKey: pick.toKey,
+      shared: `${pick.sharedNotes}/7`,
+      emotion: pick.move.emotion,
+      eq: pick.move.eqTechnique,
+    },
+  };
+}

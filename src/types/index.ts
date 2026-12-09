@@ -22,7 +22,6 @@ export interface KeyData {
   classicEs: string;
   openKey: string; // 1d–12d (mayor), 1m–12m (menor)
   accidentals: string; // alteraciones de la armadura
-  mood: string;
   paths: Record<PathType, KeyPath>;
   tips: string[];
 }

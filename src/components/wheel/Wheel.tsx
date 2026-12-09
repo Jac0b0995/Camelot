@@ -1,4 +1,5 @@
 import { KEYS_BY_ID } from '../../data/keys24';
+import { useT } from '../../i18n/langContext';
 import type { KeyId, NotationMode } from '../../types';
 import { formatKey, formatKeyShort, splitCenterLabel } from '../notation';
 import { CENTER, R_INNER, SEGMENTS, WHEEL_SIZE } from './wheelGeometry';
@@ -10,16 +11,17 @@ interface Props {
 }
 
 export default function Wheel({ active, onSelect, mode }: Props) {
+  const { t, lang } = useT();
   const current = KEYS_BY_ID[active];
   const center = formatKey(current, mode);
-  const classic = splitCenterLabel(current.classicEs);
+  const classic = splitCenterLabel(lang === 'en' ? current.classicEn : current.classicEs);
 
   return (
     <svg
       viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}
       className="w-full max-w-md touch-manipulation select-none"
       role="group"
-      aria-label="Rueda armónica de 24 tonalidades"
+      aria-label={t.wheel.aria}
     >
       {SEGMENTS.map((s) => {
         const key = KEYS_BY_ID[s.id];
@@ -31,7 +33,7 @@ export default function Wheel({ active, onSelect, mode }: Props) {
             key={s.id}
             role="button"
             tabIndex={0}
-            aria-label={`${key.id}, ${key.openKey}, ${key.classicEs}`}
+            aria-label={`${key.id}, ${key.openKey}, ${lang === 'en' ? key.classicEn : key.classicEs}`}
             aria-pressed={isActive}
             onClick={() => onSelect(s.id)}
             onKeyDown={(e) => {
