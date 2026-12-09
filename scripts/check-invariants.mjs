@@ -5,6 +5,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
+const esTest = (f) => /\.test\./.test(f)
+
 export const WHATSAPP_MARCADOR = '+573000000000'
 const DOMINIOS_EJEMPLO = ['example.com', 'example.org', 'example.net']
 
@@ -46,6 +48,35 @@ export function checkInv3({ pwa, banner, app, vite }) {
   return fallos
 }
 
+// Modulos puros de teoria y cabina: deben funcionar 100% offline (INV-3).
+export function esModuloTeoria(ruta) {
+  const r = ruta.replace(/\\/g, '/')
+  if (esTest(r)) return false
+  return (
+    r.startsWith('src/data/theory/') ||
+    ['src/data/moves.ts', 'src/data/harmony.ts', 'src/data/cabina.ts'].includes(r) ||
+    [
+      'src/features/theory/harmonyEngine.ts',
+      'src/features/theory/theoryViewModel.ts',
+      'src/features/cabina/cabinaViewModel.ts',
+    ].includes(r)
+  )
+}
+
+export function checkTheoryOfflineBoundary(archivos) {
+  const fallos = []
+  const prohibido = [
+    /(?:from\s+|import\s*\(?)\s*['"][^'"]*\bservices\//,
+    /@supabase\//,
+    /\bfetch\s*\(/,
+  ]
+  for (const { ruta, texto } of archivos) {
+    const codigo = sinComentarios(texto)
+    if (prohibido.some((re) => re.test(codigo))) fallos.push({ regla: 'INV-3', archivo: ruta })
+  }
+  return fallos
+}
+
 function tieneJwtServiceRole(texto) {
   for (const m of texto.matchAll(RE_JWT)) {
     try {
@@ -82,8 +113,6 @@ export function checkWrangler(tracked, existe) {
   }
   return fallos
 }
-
-const esTest = (f) => /\.test\./.test(f)
 
 function listarDir(dir, acc = []) {
   for (const e of readdirSync(dir)) {
@@ -128,6 +157,7 @@ export function main() {
       app: leer('src/App.tsx'),
       vite: leer('vite.config.ts'),
     }),
+    ...checkTheoryOfflineBoundary(src.filter((a) => esModuloTeoria(a.ruta))),
     ...checkInv6(archivos6, tracked),
     ...checkWrangler(tracked, existsSync),
   ]

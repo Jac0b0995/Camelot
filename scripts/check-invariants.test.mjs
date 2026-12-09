@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { checkInv1, checkInv3, checkInv6, checkWrangler } from './check-invariants.mjs'
+import {
+  checkInv1,
+  checkInv3,
+  checkInv6,
+  checkTheoryOfflineBoundary,
+  checkWrangler,
+  esModuloTeoria,
+} from './check-invariants.mjs'
 
 // Datos sinteticos construidos en tiempo de ejecucion (no son datos reales).
 const telFalso = '+' + '57' + '3' + '1'.repeat(9)
@@ -41,6 +48,36 @@ describe('INV-3', () => {
   })
   it('rechaza falta de NetworkOnly', () => {
     expect(checkInv3({ ...base, vite: '.supabase.co' })).toHaveLength(1)
+  })
+})
+
+describe('INV-3 frontera offline de teoria', () => {
+  const chk = (texto) => checkTheoryOfflineBoundary([{ ruta: 'src/data/moves.ts', texto }])
+  it('pasa con modulo puro y con menciones en comentarios', () => {
+    expect(chk("import { wrap } from './theory/keyMath'\nexport const a = 1")).toEqual([])
+    expect(chk('// usa fetch( y services/ aqui\n/* @supabase/ */ export const a = 1')).toEqual([])
+  })
+  it('rechaza services, supabase y fetch sin exponer el texto', () => {
+    expect(chk("import { x } from '../services/api'")).toEqual([{ regla: 'INV-3', archivo: 'src/data/moves.ts' }])
+    expect(chk("import '../services/efecto'")).toHaveLength(1)
+    expect(chk("const m = await import('../services/x')")).toHaveLength(1)
+    expect(chk("import { c } from '@supabase/supabase-js'")).toHaveLength(1)
+    expect(chk('const r = await fetch(url)')).toHaveLength(1)
+    expect(JSON.stringify(chk('fetch(secretoXYZ)'))).not.toContain('secretoXYZ')
+  })
+  it('esModuloTeoria cubre los modulos puros y normaliza separadores', () => {
+    expect(esModuloTeoria('src\\data\\theory\\pitch.ts')).toBe(true)
+    expect(esModuloTeoria('src/data/cabina.ts')).toBe(true)
+    expect(esModuloTeoria('src/features/cabina/cabinaViewModel.ts')).toBe(true)
+    expect(esModuloTeoria('src/data/moves.test.ts')).toBe(false)
+    expect(esModuloTeoria('src/services/pwaService.ts')).toBe(false)
+  })
+  it('INV-1 cubre archivos nuevos de data y features', () => {
+    const r = checkInv1([
+      { ruta: 'src/data/theory/x.ts', texto: telFalso },
+      { ruta: 'src/features/cabina/cabinaViewModel.ts', texto: mailFalso },
+    ])
+    expect(r).toHaveLength(2)
   })
 })
 

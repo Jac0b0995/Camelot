@@ -13,6 +13,7 @@ after = []
 hitl = true
 risk = "low"
 refine = true
+status = "done"
 
 [[entry]]
 id = 2
@@ -27,6 +28,7 @@ after = [1]
 hitl = true
 risk = "low"
 refine = true
+status = "done"
 
 [[entry]]
 id = 3
@@ -41,12 +43,13 @@ after = [1]
 hitl = true
 risk = "low"
 refine = true
+status = "done"
 
 [[entry]]
 id = 4
 type = "story"
 title = "S4 — Guía táctica de cabina y física del audio (Ola 4)"
-description = "src/data/cabina.ts con Key Lock, phrasing, reglas del Break, rescate en 3 s, estancamiento y mezcla de tonalidades lejanas, más helpers numéricos."
+description = "src/data/cabina.ts con Key Lock, phrasing, reglas del Break (REQ-17 cerrado con las 3 reglas), rescate en 3 s, estancamiento y mezcla de tonalidades lejanas, más helpers numéricos."
 verify = "Tests: 1 semitono = 5,95 %; +7 en rueda = 1 semitono; 16 compases a 128 BPM = 30 s; npm run verify en verde."
 covers = ["REQ-15", "REQ-16", "REQ-17", "REQ-18", "REQ-19", "REQ-20"]
 invariants = ["INV-1"]
@@ -55,6 +58,7 @@ after = [1]
 hitl = true
 risk = "low"
 refine = true
+status = "done"
 
 [[entry]]
 id = 5
@@ -69,6 +73,7 @@ after = [2, 3, 4]
 hitl = true
 risk = "medium"
 refine = true
+status = "done"
 
 [[entry]]
 id = 6
@@ -83,3 +88,4 @@ after = [5]
 hitl = true
 risk = "low"
 refine = true
+status = "done"

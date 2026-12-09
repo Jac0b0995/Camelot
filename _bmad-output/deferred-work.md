@@ -23,6 +23,17 @@
   summary: Versionar la configuración de Supabase (`supabase/config.toml`, SMTP y plantilla de correo documentados).
   evidence: Custom SMTP y plantilla en español solo existen en el dashboard.
 
+## Desde Epic 3 (menores)
+- source_plan: epic-contexto-musical-profundo
+  summary: Automatizar pruebas visuales móviles (375 px, modo avión).
+  evidence: la verificación de S5 fue manual.
+- source_plan: epic-contexto-musical-profundo
+  summary: Vigilar fallo transitorio de Vitest en Node 24 (reintento o fijar versión).
+  evidence: observado de forma intermitente durante la épica.
+- source_plan: epic-contexto-musical-profundo
+  summary: `check-invariants` solo revisa archivos trackeados; archivos nuevos entran tras `git add`.
+  evidence: usa `git ls-files`.
+
 ## Baja
 - source_plan: epic-admin-panel-mvp
   summary: Actualizar `lucide-react` (1.88) y evaluar TypeScript 7.
