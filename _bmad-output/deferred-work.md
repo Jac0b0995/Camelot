@@ -1,4 +1,6 @@
-# Trabajo diferido — para el Epic 3 (priorizado)
+# Trabajo diferido — pendiente para el Epic 4+ (priorizado)
+
+> Nota (2026-12-08): el Epic 3 pasó a ser «Contexto musical profundo, armonía funcional y guía de cabina» (`epic-contexto-musical-profundo/`). Los ítems de abajo, antes asignados al Epic 3, siguen diferidos y no forman parte de esa épica.
 
 > Epic 2 cerró: CI gate, Vitest + pruebas RLS, actualización del SW en iOS, keepalive de Supabase, 8 Progresiones, Perfil DJ y WhatsApp editable. `wrangler.jsonc` se descartó (el despliegue es por GitHub Actions).
 
