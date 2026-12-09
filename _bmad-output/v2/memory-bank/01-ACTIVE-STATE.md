@@ -2,7 +2,7 @@
 
 - **Fecha de corte:** 2026-12-09
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `1162643` (`chore(docs): inicializar memory bank v2.0, puente CLAUDE.md y archivar v1`)
+- **Último commit verificado en `main`:** `5ce6a9f` (`feat(theory): calibrar rigor armonico Berklee/ABRSM, regla Drop ITPRA y 6 senales crowdreading (F2-01)`)
 - **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 23 archivos / 248 tests Vitest OK, build OK, check:invariants OK).
 - **Fase Actual:** Fase 1 cerrada (`F1-01` verificado en `_bmad-output/v2/refs/03-monetization-gtm-study.md`) → lista para abrir Fase 2 (Épica 4A: Rigor Teórico, i18n ES/EN y Modo Cabina OLED vs. Estudio).
 
@@ -18,5 +18,4 @@
 - Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `500,89 kB` (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
 
 ## Siguiente Paso Único
-1. Guardar `_bmad-output/v2/refs/03-monetization-gtm-study.md`, `01-ACTIVE-STATE.md` y `04-FEATURE-TRACKER.md` en Git.
-2. Abrir el chat **`[v2 · F2] Épica 4A`** con las fuentes de Fase 2 activas y arrancar `F2-01` (Rigor Teórico y 6 señales *Crowdreading*) + `F2-02` (`i18n` ES/EN y Modo Cabina OLED vs. Estudio).
+1. Ejecutar `F2-02`: Base i18n ES/EN + Modo Cabina OLED 375 px + Wake Lock ↔ Modo Estudio + calibración direccional de etiquetas en `keys24.ts`.
