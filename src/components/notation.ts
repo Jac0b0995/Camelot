@@ -24,3 +24,14 @@ export function formatKey(key: KeyData, mode: NotationMode): KeyLabel {
       return { primary: key.id, secondary: key.openKey };
   }
 }
+
+/** Abrevia "La♭ menor" → "La♭m", "Ab major" → "Ab". */
+function shortName(name: string): string {
+  return name.replace(/ (menor|minor)$/, 'm').replace(/ (mayor|major)$/, '');
+}
+
+/** Variante corta para la Rueda (segmentos pequeños). Solo cambia el modo clásico. */
+export function formatKeyShort(key: KeyData, mode: NotationMode): KeyLabel {
+  if (mode !== 'classic') return formatKey(key, mode);
+  return { primary: shortName(key.classicEs), secondary: shortName(key.classicEn) };
+}

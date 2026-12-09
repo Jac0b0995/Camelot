@@ -1,6 +1,6 @@
 import { KEYS_BY_ID } from '../../data/keys24';
 import type { KeyId, NotationMode } from '../../types';
-import { formatKey } from '../notation';
+import { formatKey, formatKeyShort } from '../notation';
 import { CENTER, R_INNER, SEGMENTS, WHEEL_SIZE } from './wheelGeometry';
 
 interface Props {
@@ -24,7 +24,7 @@ export default function Wheel({ active, onSelect, mode }: Props) {
         const key = KEYS_BY_ID[s.id];
         const isActive = s.id === active;
         const isMajor = key.mode === 'major';
-        const label = formatKey(key, mode);
+        const label = formatKeyShort(key, mode);
         return (
           <g
             key={s.id}
@@ -52,7 +52,7 @@ export default function Wheel({ active, onSelect, mode }: Props) {
               x={s.label.x}
               y={s.label.y - 3}
               textAnchor="middle"
-              className={`pointer-events-none text-[13px] font-bold ${isActive ? 'fill-accent-ink' : 'fill-ink'}`}
+              className={`pointer-events-none text-[14px] font-bold ${isActive ? 'fill-accent-ink' : 'fill-ink'}`}
             >
               {label.primary}
             </text>
@@ -61,7 +61,7 @@ export default function Wheel({ active, onSelect, mode }: Props) {
                 x={s.label.x}
                 y={s.label.y + 11}
                 textAnchor="middle"
-                className={`pointer-events-none text-[10px] ${isActive ? 'fill-accent-sub' : 'fill-ink-soft'}`}
+                className={`pointer-events-none text-[11px]${isActive ? 'fill-accent-sub' : 'fill-ink-soft'}`}
               >
                 {label.secondary}
               </text>
