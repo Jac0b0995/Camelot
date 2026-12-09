@@ -1,3 +1,8 @@
+## Memory Bank v2.0
+
+@_bmad-output/v2/memory-bank/00-CHARTER.md
+@_bmad-output/v2/memory-bank/01-ACTIVE-STATE.md
+
 # Reglas del proyecto
 
 - Responde siempre en español y con explicaciones sencillas paso a paso.

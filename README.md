@@ -31,7 +31,7 @@ Requiere **Node 20**. Variables (`VITE_*`): `VITE_SUPABASE_URL` y `VITE_SUPABASE
 
 ## Base de datos
 
-Ejecuta en orden `supabase/migrations/*.sql` en el SQL Editor de Supabase. El primer Admin se promueve a mano (ver `_bmad-output/epic-admin-panel-mvp/arch-epic-admin-panel-mvp/arch-epic-admin-panel-mvp.md`, sección "Decisiones de producción").
+Ejecuta en orden `supabase/migrations/*.sql` en el SQL Editor de Supabase. El primer Admin se promueve a mano (ver `_bmad-output/archive/v1-foundation/epic-admin-panel-mvp/arch-epic-admin-panel-mvp/arch-epic-admin-panel-mvp.md`, sección "Decisiones de producción").
 
 ## Despliegue
 
