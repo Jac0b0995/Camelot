@@ -30,9 +30,16 @@
 - source_plan: epic-contexto-musical-profundo
   summary: Vigilar fallo transitorio de Vitest en Node 24 (reintento o fijar versión).
   evidence: observado de forma intermitente durante la épica.
+  status: MITIGADO en Mini-Ola 3.5 con `retry: 1` en `vitest.config.ts`; causa raíz sin identificar, seguir vigilando.
 - source_plan: epic-contexto-musical-profundo
   summary: `check-invariants` solo revisa archivos trackeados; archivos nuevos entran tras `git add`.
   evidence: usa `git ls-files`.
+  status: CERRADO en Mini-Ola 3.5 (`git ls-files --cached --others --exclude-standard` + `existsSync`, con tests).
+
+## Mini-Ola 3.5 (nuevo, pendiente)
+- source_plan: mini-ola-3.5
+  summary: El chunk principal sigue en 500,9 kB (aviso de Vite de >500 kB). Lo dominan las dependencias del bundle inicial (supabase-js vía AuthGate).
+  evidence: antes 520,76 kB; tras `React.lazy` de 4 vistas 500,89 kB. Opción futura: `manualChunks` para separar `vendor-supabase` (requiere tocar `vite.config.ts`).
 
 ## Baja
 - source_plan: epic-admin-panel-mvp
@@ -41,3 +48,4 @@
 - source_plan: epic-admin-panel-mvp
   summary: Quitar `types: ["node"]` de `tsconfig.node.json` y luego `@types/node`.
   evidence: al desinstalar `@types/node`, `tsc -b` falla con TS2688 porque `tsconfig.node.json` lo exige.
+  status: PARCIAL en Mini-Ola 3.5: `types: ["node"]` ya se quitó y `tsc -b` pasa con `@types/node` instalado. Falta probar desinstalar `@types/node` (toca package.json, requiere aprobación).

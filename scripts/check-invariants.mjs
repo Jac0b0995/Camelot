@@ -131,10 +131,21 @@ function leer(ruta) {
   }
 }
 
+// Une trackeados + nuevos no ignorados; sin duplicados y sin los borrados en disco.
+export function listarArchivos(salidaGit, existe) {
+  return [...new Set(salidaGit.split(/\r?\n/).filter(Boolean))].filter((f) => existe(f))
+}
+
 export function main() {
-  const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' })
-    .split(/\r?\n/)
-    .filter(Boolean)
+  // core.quotepath=false: evita que Git escape tildes/ñ y existsSync descarte la ruta.
+  const tracked = listarArchivos(
+    execFileSync(
+      'git',
+      ['-c', 'core.quotepath=false', 'ls-files', '--cached', '--others', '--exclude-standard'],
+      { encoding: 'utf8' },
+    ),
+    existsSync,
+  )
 
   const src = tracked
     .filter((f) => f.startsWith('src/') && !esTest(f))

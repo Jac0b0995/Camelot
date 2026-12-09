@@ -6,6 +6,7 @@ import {
   checkTheoryOfflineBoundary,
   checkWrangler,
   esModuloTeoria,
+  listarArchivos,
 } from './check-invariants.mjs'
 
 // Datos sinteticos construidos en tiempo de ejecucion (no son datos reales).
@@ -94,6 +95,20 @@ describe('INV-6', () => {
     expect(checkInv6([], ['.env.example'])).toEqual([])
     expect(checkInv6([], ['.env'])).toHaveLength(1)
     expect(checkInv6([], ['.env.local'])).toHaveLength(1)
+  })
+})
+
+describe('listarArchivos (trackeados + nuevos)', () => {
+  it('quita duplicados, vacios y CRLF', () => {
+    expect(listarArchivos('a.ts\r\nb.ts\r\na.ts\r\n\r\n', () => true)).toEqual(['a.ts', 'b.ts'])
+  })
+  it('descarta archivos borrados en disco y conserva rutas con tildes', () => {
+    const r = listarArchivos('src/viejo.ts\nsrc/teoría/ñandú.ts', (f) => f !== 'src/viejo.ts')
+    expect(r).toEqual(['src/teoría/ñandú.ts'])
+  })
+  it('un archivo nuevo en src/ con dato privado falla INV-1', () => {
+    const [ruta] = listarArchivos('src/features/nuevo.ts', () => true)
+    expect(checkInv1([{ ruta, texto: telFalso }])).toEqual([{ regla: 'INV-1', archivo: ruta }])
   })
 })
 

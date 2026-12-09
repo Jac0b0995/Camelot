@@ -1,23 +1,37 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import ActiveKeyCard from './components/card/ActiveKeyCard'
 import UpdateBanner from './components/UpdateBanner'
 import ThemeToggle from './components/header/ThemeToggle'
 import NotationSelector from './components/header/NotationSelector'
 import Wheel from './components/wheel/Wheel'
-import AdminPanel from './features/admin/AdminPanel'
 import AuthGate, { type GateContext } from './features/auth/AuthGate'
-import ProfileView from './features/profile/ProfileView'
-import ProgressionsView from './features/progressions/ProgressionsView'
 import {
   PROG_CTX_KEY,
   parseContext,
   type ProgCtx,
 } from './features/progressions/progressionContext'
-import TheoryView from './features/theory/TheoryView'
 import ProgressionBanner from './components/ProgressionBanner'
 import { PROGRESSIONS_BY_ID } from './data/progressions'
 import { storageService } from './services/storageService'
 import type { KeyId, NotationMode, Theme } from './types'
+
+// Vistas secundarias: se cargan bajo demanda (Wheel y ActiveKeyCard siguen en el bundle inicial).
+const AdminPanel = lazy(() => import('./features/admin/AdminPanel'))
+const ProfileView = lazy(() => import('./features/profile/ProfileView'))
+const ProgressionsView = lazy(() => import('./features/progressions/ProgressionsView'))
+const TheoryView = lazy(() => import('./features/theory/TheoryView'))
+
+function VistaFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex min-h-[50vh] w-full max-w-3xl items-center justify-center text-sm text-ink-body"
+    >
+      Cargando…
+    </div>
+  )
+}
 
 const MODES: NotationMode[] = ['dual', 'camelot', 'openkey', 'classic']
 
@@ -114,25 +128,27 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
           </button>
         ))}
       </nav>
-      {showAdmin ? (
-        <AdminPanel nowMs={nowMs} onWhatsappUpdated={setWaGuardado} />
-      ) : view === 'profile' && profile ? (
-        <ProfileView profile={profile} guard={guard} adminWhatsapp={whatsapp} nowMs={nowMs} />
-      ) : view === 'progressions' ? (
-        <ProgressionsView mode={mode} onOpenStep={openStep} />
-      ) : view === 'theory' ? (
-        <TheoryView keyId={active} mode={mode} onSelectKey={setActive} />
-      ) : (
-        <>
-          {progCtx && (
-            <ProgressionBanner ctx={progCtx} onBack={() => setView('progressions')} onClose={closeCtx} />
-          )}
-          <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
-            <Wheel active={active} onSelect={setActive} mode={mode} />
-            <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
-          </div>
-        </>
-      )}
+      <Suspense fallback={<VistaFallback />}>
+        {showAdmin ? (
+          <AdminPanel nowMs={nowMs} onWhatsappUpdated={setWaGuardado} />
+        ) : view === 'profile' && profile ? (
+          <ProfileView profile={profile} guard={guard} adminWhatsapp={whatsapp} nowMs={nowMs} />
+        ) : view === 'progressions' ? (
+          <ProgressionsView mode={mode} onOpenStep={openStep} />
+        ) : view === 'theory' ? (
+          <TheoryView keyId={active} mode={mode} onSelectKey={setActive} />
+        ) : (
+          <>
+            {progCtx && (
+              <ProgressionBanner ctx={progCtx} onBack={() => setView('progressions')} onClose={closeCtx} />
+            )}
+            <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
+              <Wheel active={active} onSelect={setActive} mode={mode} />
+              <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
+            </div>
+          </>
+        )}
+      </Suspense>
       <p className="mt-auto text-xs text-ink-mute">Camelot v{__APP_VERSION__}</p>
     </main>
   )
