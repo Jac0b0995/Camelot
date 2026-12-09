@@ -2,16 +2,17 @@ import { useState } from 'react'
 import { formatKey } from '../../components/notation'
 import { KEYS_BY_ID } from '../../data/keys24'
 import { PROGRESSIONS } from '../../data/progressions'
-import type { KeyId, NotationMode } from '../../types'
+import type { NotationMode } from '../../types'
 import EnergyCurve from './EnergyCurve'
+import { stepBadge } from './progressionContext'
 import { DIFFICULTY_LABEL, FILTROS, filtrarProgresiones, type Filtro } from './progressionsFilter'
 
 interface Props {
   mode: NotationMode
-  onOpenKey: (key: KeyId) => void
+  onOpenStep: (progId: string, idx: number) => void
 }
 
-export default function ProgressionsView({ mode, onOpenKey }: Props) {
+export default function ProgressionsView({ mode, onOpenStep }: Props) {
   const [filtro, setFiltro] = useState<Filtro>('all')
   const lista = filtrarProgresiones(PROGRESSIONS, filtro)
 
@@ -44,15 +45,17 @@ export default function ProgressionsView({ mode, onOpenKey }: Props) {
             <div className="flex flex-wrap gap-2">
               {p.steps.map((s, i) => {
                 const label = formatKey(KEYS_BY_ID[s.key], mode)
+                const badge = stepBadge(p.steps[0].key, s.key)
                 return (
                   <button
                     key={i}
-                    onClick={() => onOpenKey(s.key)}
+                    onClick={() => onOpenStep(p.id, i)}
                     className="flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl bg-raised px-3 py-1 text-ink-body active:bg-raised-hover"
                   >
                     <span className="text-sm font-semibold">{label.primary}</span>
-                    {label.secondary && <span className="text-xs text-ink-mute">{label.secondary}</span>}
-                    <span className="text-xs text-ink-mute">⚡{s.energy}</span>
+                    {label.secondary && <span className="text-xs text-ink-soft">{label.secondary}</span>}
+                    <span className="text-xs text-accent-text">{badge.text}</span>
+                    <span className="text-xs text-ink-soft">⚡{s.energy}</span>
                   </button>
                 )
               })}

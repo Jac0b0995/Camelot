@@ -8,6 +8,14 @@ import AdminPanel from './features/admin/AdminPanel'
 import AuthGate, { type GateContext } from './features/auth/AuthGate'
 import ProfileView from './features/profile/ProfileView'
 import ProgressionsView from './features/progressions/ProgressionsView'
+import {
+  PROG_CTX_KEY,
+  parseContext,
+  type ProgCtx,
+} from './features/progressions/progressionContext'
+import TheoryView from './features/theory/TheoryView'
+import ProgressionBanner from './components/ProgressionBanner'
+import { PROGRESSIONS_BY_ID } from './data/progressions'
 import { storageService } from './services/storageService'
 import type { KeyId, NotationMode, Theme } from './types'
 
@@ -25,7 +33,10 @@ function loadTheme(): Theme {
 }
 
 function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
-  const [view, setView] = useState<'wheel' | 'progressions' | 'profile' | 'admin'>('wheel')
+  const [view, setView] = useState<'wheel' | 'progressions' | 'theory' | 'profile' | 'admin'>('wheel')
+  const [progCtx, setProgCtx] = useState<ProgCtx | null>(() =>
+    parseContext(storageService.get<unknown>(PROG_CTX_KEY)),
+  )
   const showAdmin = isAdmin && view === 'admin'
   // Número guardado por el Admin en esta sesión; tiene prioridad sobre el de la puerta.
   const [waGuardado, setWaGuardado] = useState<string | null>(null)
@@ -33,6 +44,7 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
   const vistas = [
     'wheel',
     'progressions',
+    'theory',
     ...(profile ? (['profile'] as const) : []),
     ...(isAdmin ? (['admin'] as const) : []),
   ] as const
@@ -53,11 +65,28 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
     storageService.set('theme', next)
   }
 
-  const openKey = (k: KeyId) => {
-    setActive(k)
+  const openStep = (progId: string, idx: number) => {
+    const ctx = parseContext({ progId, idx })
+    if (!ctx) return
+    setActive(PROGRESSIONS_BY_ID[progId].steps[idx].key)
+    setProgCtx(ctx)
+    storageService.set(PROG_CTX_KEY, ctx)
     setView('wheel')
     window.scrollTo(0, 0)
   }
+
+  const closeCtx = () => {
+    setProgCtx(null)
+    storageService.remove(PROG_CTX_KEY)
+  }
+
+  const VIEW_LABEL = {
+    wheel: ['Rueda', 'Rueda de tonalidades'],
+    progressions: ['Progres.', 'Progresiones'],
+    theory: ['Teoría', 'Teoría y estudio'],
+    profile: ['Perfil', 'Perfil'],
+    admin: ['Admin', 'Panel de administración'],
+  } as const
 
   const changeMode = (m: NotationMode) => {
     setMode(m)
@@ -72,15 +101,16 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
         </div>
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </div>
-      <nav className="flex w-full max-w-3xl gap-2" aria-label="Vistas">
+      <nav className="flex w-full max-w-3xl gap-1.5 overflow-x-auto sm:gap-2" aria-label="Vistas">
         {vistas.map((v) => (
           <button
             key={v}
             onClick={() => setView(v)}
             aria-pressed={view === v}
-            className={`min-h-11 flex-1 rounded-xl px-1.5 text-xs font-semibold sm:px-3 sm:text-sm ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
+            aria-label={VIEW_LABEL[v][1]}
+            className={`min-h-11 min-w-0 flex-1 rounded-xl px-1 text-xs font-semibold sm:px-3 sm:text-sm ${view === v ? 'bg-accent text-accent-ink' : 'bg-raised text-ink-body'}`}
           >
-            {v === 'wheel' ? 'Rueda' : v === 'progressions' ? 'Progresiones' : v === 'profile' ? 'Perfil' : 'Admin'}
+            {VIEW_LABEL[v][0]}
           </button>
         ))}
       </nav>
@@ -89,12 +119,19 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
       ) : view === 'profile' && profile ? (
         <ProfileView profile={profile} guard={guard} adminWhatsapp={whatsapp} nowMs={nowMs} />
       ) : view === 'progressions' ? (
-        <ProgressionsView mode={mode} onOpenKey={openKey} />
+        <ProgressionsView mode={mode} onOpenStep={openStep} />
+      ) : view === 'theory' ? (
+        <TheoryView keyId={active} mode={mode} onSelectKey={setActive} />
       ) : (
-        <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
-          <Wheel active={active} onSelect={setActive} mode={mode} />
-          <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
-        </div>
+        <>
+          {progCtx && (
+            <ProgressionBanner ctx={progCtx} onBack={() => setView('progressions')} onClose={closeCtx} />
+          )}
+          <div className="flex w-full flex-col items-center gap-4 lg:flex-row lg:items-start lg:justify-center">
+            <Wheel active={active} onSelect={setActive} mode={mode} />
+            <ActiveKeyCard active={active} onSelect={setActive} mode={mode} />
+          </div>
+        </>
       )}
       <p className="mt-auto text-xs text-ink-mute">Camelot v{__APP_VERSION__}</p>
     </main>
