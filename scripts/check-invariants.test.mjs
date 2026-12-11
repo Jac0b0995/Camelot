@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkAuditSql,
   checkDeviceSlotsSql,
+  checkHeaders,
   checkStagingWorkflow,
   checkInv1,
   checkInv3,
@@ -348,5 +349,30 @@ describe('WRANGLER', () => {
     expect(checkWrangler([], () => false)).toEqual([])
     expect(checkWrangler(['wrangler.toml'], () => false)).toHaveLength(1)
     expect(checkWrangler([], (n) => n === 'wrangler.jsonc')).toHaveLength(1)
+  })
+})
+
+describe('HEADERS (public/_headers)', () => {
+  const ok = readFileSync('public/_headers', 'utf8')
+  it('el archivo real pasa', () => {
+    expect(checkHeaders(ok)).toEqual([])
+  })
+  it('rechaza si falta cada cabecera', () => {
+    expect(codigos(checkHeaders(ok.replace('X-Content-Type-Options', 'X-Otra')))).toEqual(['nosniff'])
+    expect(codigos(checkHeaders(ok.replace('Referrer-Policy', 'X-Otra')))).toEqual(['referrer-policy'])
+    expect(codigos(checkHeaders(ok.replace('X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN')))).toEqual(['frame-deny'])
+    expect(codigos(checkHeaders(ok.replace('Permissions-Policy', 'X-Otra')))).toEqual(['permissions-policy'])
+  })
+  it('rechaza si Permissions-Policy no desactiva una API', () => {
+    expect(codigos(checkHeaders(ok.replace('usb=()', 'usb=(self)')))).toEqual(['permissions-usb'])
+    expect(codigos(checkHeaders(ok.replace('camera=(), ', '')))).toEqual(['permissions-camera'])
+  })
+  it('rechaza si falta el bloque /*', () => {
+    expect(codigos(checkHeaders(ok.replace('/*', '/app')))).toEqual(['bloque-global'])
+  })
+  it('archivo ausente falla y la ruta se informa tal cual', () => {
+    const r = checkHeaders('', 'public\\_headers')
+    expect(r.length).toBe(5)
+    expect(r[0].archivo).toBe('public\\_headers')
   })
 })

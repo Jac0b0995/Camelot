@@ -248,6 +248,28 @@ export function checkStagingWorkflow(texto, ruta = RUTA_WORKFLOW_STAGING) {
   return fallos
 }
 
+export const RUTA_HEADERS = 'public/_headers'
+
+// C-01: cabeceras HTTP de seguridad bajo /* (sin CSP: diferida). Solo emite codigos fijos.
+export function checkHeaders(texto, ruta = RUTA_HEADERS) {
+  const txt = texto.replace(/^\s*#.*$/gm, '')
+  const fallos = []
+  const falla = (detalle) => fallos.push({ regla: 'HEADERS', archivo: ruta, detalle })
+  if (!/^\/\*\s*$/m.test(txt)) falla('bloque-global')
+  const debe = [
+    ['nosniff', /^\s+X-Content-Type-Options:\s*nosniff\s*$/im],
+    ['referrer-policy', /^\s+Referrer-Policy:\s*strict-origin-when-cross-origin\s*$/im],
+    ['frame-deny', /^\s+X-Frame-Options:\s*DENY\s*$/im],
+  ]
+  for (const [codigo, re] of debe) if (!re.test(txt)) falla(codigo)
+  const pp = txt.match(/^\s+Permissions-Policy:(.*)$/im)
+  if (!pp) falla('permissions-policy')
+  else for (const api of ['camera', 'microphone', 'geolocation', 'payment', 'usb']) {
+    if (!new RegExp(`(^|[\\s,])${api}=\\(\\)`).test(pp[1])) falla(`permissions-${api}`)
+  }
+  return fallos
+}
+
 function listarDir(dir, acc = []) {
   for (const e of readdirSync(dir)) {
     const p = join(dir, e)
@@ -308,13 +330,14 @@ export function main() {
     ...checkDeviceSlotsSql(leer(RUTA_SQL_SLOTS)),
     ...checkAuditSql(leer(RUTA_SQL_AUDIT)),
     ...checkStagingWorkflow(leer(RUTA_WORKFLOW_STAGING)),
+    ...checkHeaders(leer(RUTA_HEADERS)),
   ]
 
   if (fallos.length) {
     for (const { regla, archivo, detalle } of fallos) console.error(`${regla} ${archivo}${detalle ? ` [${detalle}]` : ''}`)
     process.exit(1)
   }
-  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER, DEVICE-SLOTS-SQL, AUDIT-SQL, STAGING)')
+  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER, DEVICE-SLOTS-SQL, AUDIT-SQL, STAGING, HEADERS)')
 }
 
 if (Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url) {

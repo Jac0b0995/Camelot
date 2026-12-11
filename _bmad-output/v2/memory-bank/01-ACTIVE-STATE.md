@@ -15,7 +15,7 @@
 
 ## Bloqueos Activos
 - Ninguno en código.
-- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal `index` en `539,86 kB` observado (`CrateView` en chunk lazy de `58,60 kB`; separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal `index` en `548,56 kB` observado (`CrateView` en chunk lazy de `58,60 kB`; separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
 - Pruebas manuales en navegador (`npm run preview`): **PASS** — validación en navegador real de Fase 3: descarga/reimportación real de `downloadSnapshot`, edición local `camelotId`/`role` + persistencia en `IndexedDB` tras recarga, radiografía tonal, Cabina 375 px OLED de 3 datos, 6 Intenciones, Rupturas Seguras y toggle Playlist/Colección en ES/EN con 0 tráfico de red.
 
 ## Siguiente Paso Único
