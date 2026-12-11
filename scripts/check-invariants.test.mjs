@@ -80,6 +80,31 @@ describe('INV-3 frontera offline de teoria', () => {
     expect(esModuloTeoria('src/data/moves.test.ts')).toBe(false)
     expect(esModuloTeoria('src/services/pwaService.ts')).toBe(false)
   })
+  it('esModuloTeoria protege los 5 modulos puros de crate (rutas POSIX y Windows)', () => {
+    for (const f of ['crateEngine', 'crateViewModel', 'crateMessages', 'crateReducer', 'crateActions']) {
+      expect(esModuloTeoria(`src/features/crate/${f}.ts`)).toBe(true)
+      expect(esModuloTeoria(`src\\features\\crate\\${f}.ts`)).toBe(true)
+      expect(esModuloTeoria(`src/features/crate/${f}.test.ts`)).toBe(false)
+      expect(esModuloTeoria(`src\\features\\crate\\${f}.test.ts`)).toBe(false)
+    }
+  })
+  it('crate: useCrate.ts y *.tsx quedan libres para importar services/libraryFile', () => {
+    for (const f of ['useCrate.ts', 'CrateView.tsx', 'CrateRow.tsx', 'CrateToolbar.tsx']) {
+      expect(esModuloTeoria(`src/features/crate/${f}`)).toBe(false)
+      expect(esModuloTeoria(`src\\features\\crate\\${f}`)).toBe(false)
+    }
+  })
+  it('crate: un modulo puro que importa services/, supabase o fetch falla INV-3 sin exponer texto', () => {
+    const ruta = 'src/features/crate/crateEngine.ts'
+    for (const texto of [
+      "import { x } from '../../services/libraryFile'",
+      "import { c } from '@supabase/supabase-js'",
+      'await fetch(url)',
+    ]) {
+      expect(checkTheoryOfflineBoundary([{ ruta, texto }])).toEqual([{ regla: 'INV-3', archivo: ruta }])
+    }
+    expect(checkTheoryOfflineBoundary([{ ruta, texto: "import { a } from '../library/libraryParser'" }])).toEqual([])
+  })
   it('INV-1 cubre archivos nuevos de data y features', () => {
     const r = checkInv1([
       { ruta: 'src/data/theory/x.ts', texto: telFalso },

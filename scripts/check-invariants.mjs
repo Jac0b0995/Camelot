@@ -61,6 +61,13 @@ export function esModuloTeoria(ruta) {
       'src/features/theory/theoryViewModel.ts',
       'src/features/cabina/cabinaViewModel.ts',
       'src/features/pwa/iosInstall.ts',
+      // Mesa Crate (F3-03): solo los 5 modulos puros; useCrate.ts y *.tsx quedan libres
+      // para importar src/services/libraryFile.ts.
+      'src/features/crate/crateEngine.ts',
+      'src/features/crate/crateViewModel.ts',
+      'src/features/crate/crateMessages.ts',
+      'src/features/crate/crateReducer.ts',
+      'src/features/crate/crateActions.ts',
     ].includes(r)
   )
 }
