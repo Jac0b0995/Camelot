@@ -11,6 +11,7 @@
 | `F2-02` | Fase 2 | Base `i18n` (`ES`/`EN`) + Conmutador **Modo Cabina (OLED + 3 datos + Wake Lock)** ↔ **Modo Estudio** | `VERIFICADO` | `ff63909` |
 | `F3-01` | Fase 3 | `libraryParser.ts` puro + fixtures reales (Rekordbox, Traktor, VirtualDJ, CSV) + sanitización ASVS | `VERIFICADO` | `5d1cee5` |
 | `F3-02` | Fase 3 | Persistencia `IndexedDB` + `.camelot.json` + aviso iOS PWA (ITP 7 días) | `VERIFICADO` | 46ebb05 |
-| `F3-03` | Fase 3 | Mesa Unificada `Crate` (6 Intenciones, Rupturas Seguras, toggle Playlist/Colección, radiografía) | `PENDIENTE` | – |
+| `F3-03` | Fase 3 | Mesa Unificada `Crate`: filtrado armónico / BPM ±6 % / playlist / búsqueda, vista Cabina de 3 datos, edición local `camelotId`/`role` y radiografía de saturación tonal (6 Intenciones y Rupturas Seguras desglosadas a `F3-04`) | `VERIFICADO` | 9e08d78 |
+| `F3-04` | Fase 3 | 6 Intenciones de mezcla y Rupturas Seguras sobre la Mesa Crate (desglosado de `F3-03`, decisión D1: entregas atómicas) | `PENDIENTE` | – |
 | `F4-01` | Fase 4 | Entorno Staging + tabla `device_slots` (`1 PC + 1 Móvil`) + RLS compatible con `INV-3` | `PENDIENTE` | – |
 | `F4-02` | Fase 4 | `ErrorBoundary` → `client_errors` + RPC `SECURITY DEFINER` (`admin_actions`) + `config.toml` | `PENDIENTE` | – |

@@ -1,10 +1,10 @@
 # 01-ACTIVE-STATE · Estado Vivo del Proyecto
 
-- **Fecha de corte:** 2026-12-10
+- **Fecha de corte:** 2026-12-11
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `46ebb05` (`feat(library): agregar helpers locales de descarga y lectura de instantaneas con tests (F3-02 Ola 4)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 39 archivos / 553 tests Vitest OK, build OK, check:invariants OK).
-- **Fase Actual:** Fase 3 en curso (`F3-01` y `F3-02` verificados → listo para `F3-03`).
+- **Último commit verificado en `main`:** `9e08d78` (`feat(crate): agregar edicion local, radiografia tonal y pase a11y (F3-03 Ola 4)`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 46 archivos / 666 tests Vitest OK, build OK, check:invariants OK).
+- **Fase Actual:** Fase 3 en curso (`F3-01`, `F3-02` y `F3-03` verificados → listo para `F3-04`).
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -15,8 +15,8 @@
 
 ## Bloqueos Activos
 - Ninguno en código.
-- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `525 kB` observado (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
-- Prueba manual pendiente: descarga real de `downloadSnapshot` en navegador, al conectar la UI en `F3-03`.
+- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `537,01 kB` observado (`CrateView` ya va en chunk lazy de `50,45 kB`; separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Prueba manual en navegador PENDIENTE (no ejecutada ni confirmada): (a) descarga real de `downloadSnapshot`, (b) edición inline de `camelotId`/`role` + recarga + exportar `.camelot.json`, (c) Modo Cabina en 375 px OLED.
 
 ## Siguiente Paso Único
-1. Abrir la inspección en Modo Plan de `F3-03` (Mesa Unificada Crate: importación/exportación local, filtrado por tono Camelot/BPM/playlist, regla de 3 datos en Modo Cabina y edición local de `camelotId` y `role` en Modo Estudio).
+1. Abrir en Modo Plan el entregable `F3-04` (6 Intenciones de mezcla y Rupturas Seguras sobre la Mesa Crate) o decidir paso a Fase 4.
