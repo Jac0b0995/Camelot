@@ -40,7 +40,7 @@ function matchCI(s: string, at: number, word: string): boolean {
   return true
 }
 
-function hasForbiddenDecl(s: string): boolean {
+export function hasForbiddenDecl(s: string): boolean {
   let p = s.indexOf('<!')
   while (p !== -1) {
     if (matchCI(s, p + 2, 'doctype') || matchCI(s, p + 2, 'entity')) return true
