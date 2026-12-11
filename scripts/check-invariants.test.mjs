@@ -81,7 +81,7 @@ describe('INV-3 frontera offline de teoria', () => {
     expect(esModuloTeoria('src/services/pwaService.ts')).toBe(false)
   })
   it('esModuloTeoria protege los modulos puros de crate (rutas POSIX y Windows)', () => {
-    for (const f of ['crateEngine', 'crateViewModel', 'crateMessages', 'crateReducer', 'crateActions', 'crateFilterState']) {
+    for (const f of ['crateEngine', 'crateViewModel', 'crateMessages', 'crateReducer', 'crateActions', 'crateFilterState', 'crateStatsView']) {
       expect(esModuloTeoria(`src/features/crate/${f}.ts`)).toBe(true)
       expect(esModuloTeoria(`src\\features\\crate\\${f}.ts`)).toBe(true)
       expect(esModuloTeoria(`src/features/crate/${f}.test.ts`)).toBe(false)

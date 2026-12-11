@@ -69,7 +69,7 @@ describe('paridad ES/EN', () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     const a = paths(es).length;
     expect(a).toBe(paths(en).length);
-    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria', 'crate.confirmReplaceBody', 'crate.confirmClearBody', 'crate.count', 'crate.showing', 'crate.more', 'crate.trackAria', 'crate.warnItem', 'crate.filters.playlistNone', 'crate.filters.playlistOption', 'crate.cabina.anchor', 'crate.cabina.anchorBpm', 'crate.badge.morePlaylists']) {
+    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria', 'crate.confirmReplaceBody', 'crate.confirmClearBody', 'crate.count', 'crate.showing', 'crate.more', 'crate.trackAria', 'crate.warnItem', 'crate.filters.playlistNone', 'crate.filters.playlistOption', 'crate.cabina.anchor', 'crate.cabina.anchorBpm', 'crate.badge.morePlaylists', 'crate.edit.keyAria', 'crate.edit.roleAria', 'crate.stats.summary', 'crate.stats.total', 'crate.stats.missingKey', 'crate.stats.missingBpm', 'crate.stats.bpmRange', 'crate.stats.keyButton', 'crate.stats.keyButtonAria', 'crate.stats.saturatedButton']) {
       const get = (d: object) => key.split('.').reduce<unknown>((x, p) => (x as Record<string, unknown>)[p], d) as string;
       expect(ph(get(en))).toBe(ph(get(es)));
     }

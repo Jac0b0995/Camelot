@@ -135,11 +135,12 @@ export function useCrate(onLibraryChange?: (lastImportMs: number | null) => void
 
   const dismissNotice = useCallback(() => dispatch({ type: 'notice/dismiss' }), [])
 
-  // Preparado para Ola 4 (edición local de camelotId / role en Estudio).
+  // Edición local de camelotId / role (Estudio). Devuelve true solo si se aplicó.
   const editTrack = useCallback(
-    async (track: CrateTrack, patch: TrackPatch) => {
+    async (track: CrateTrack, patch: TrackPatch): Promise<boolean> => {
       const a = await editTrackAction(deps, track, patch, stateRef.current.persistence)
       if (mountedRef.current) dispatch(a)
+      return a.type === 'edit/applied'
     },
     [deps],
   )

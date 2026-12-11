@@ -1,10 +1,11 @@
-import { memo } from 'react'
+import { memo, useRef, useState, type KeyboardEvent } from 'react'
 import { formatKey } from '../../components/notation'
-import { KEYS_BY_ID } from '../../data/keys24'
+import { KEYS_24, KEYS_BY_ID } from '../../data/keys24'
 import { fmt } from '../../i18n/i18n'
 import type { useT } from '../../i18n/langContext'
 import type { KeyId, NotationMode } from '../../types'
 import type { Relation } from './crateEngine'
+import type { TrackPatch } from '../library/libraryRepo'
 import type { CrateTrack } from '../library/libraryTypes'
 import { EMPTY_MARK, isBpmOutsideWarnRange, rowArtist, toCabinaRow, toStudioRow } from './crateViewModel'
 
@@ -12,6 +13,8 @@ type Dict = ReturnType<typeof useT>['t']
 
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
 const MAX_BADGES = 3
+const ROLE_INPUT_MAX = 40
+const FIELD = `min-h-11 rounded-xl bg-raised px-3 text-sm text-ink disabled:opacity-50 ${FOCUS}`
 
 interface BaseProps {
   track: CrateTrack
@@ -78,10 +81,107 @@ export const CabinaRowItem = memo(function CabinaRowItem(p: BaseProps) {
 interface StudioProps extends BaseProps {
   rel: ReadonlyMap<KeyId, Relation> | null
   refBpm: number | null
+  /** Resuelve `true` solo si la edición se aplicó. */
+  onEdit: (track: CrateTrack, patch: TrackPatch) => Promise<boolean>
+  editDisabled: boolean
+}
+
+/** Editores locales de tono y rol. Van FUERA del botón de ancla (sin controles anidados). */
+function RowEditor({
+  track,
+  mode,
+  t,
+  onEdit,
+  disabled,
+}: {
+  track: CrateTrack
+  mode: NotationMode
+  t: Dict
+  onEdit: StudioProps['onEdit']
+  disabled: boolean
+}) {
+  const current = track.role ?? ''
+  const [draft, setDraft] = useState(current)
+  const skipBlurRef = useRef(false)
+
+  // Resincroniza el borrador cuando la pista o su rol cambian desde fuera (sin efecto: patrón de render).
+  const syncKey = `${track.id}\u0000${track.role ?? ''}`
+  const [seenKey, setSeenKey] = useState(syncKey)
+  if (seenKey !== syncKey) {
+    setSeenKey(syncKey)
+    setDraft(current)
+  }
+
+  const commit = () => {
+    const value = draft.trim()
+    if (value === current) {
+      setDraft(current)
+      return
+    }
+    void onEdit(track, { role: value === '' ? null : value }).then((ok) => {
+      if (!ok) setDraft(current)
+    })
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      e.currentTarget.blur() // el commit ocurre una sola vez, en onBlur
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      skipBlurRef.current = true
+      setDraft(current)
+      e.currentTarget.blur()
+    }
+  }
+
+  return (
+    <div className="flex gap-2 px-1">
+      <select
+        aria-label={fmt(t.crate.edit.keyAria, { title: track.title })}
+        value={track.camelotId ?? ''}
+        disabled={disabled}
+        onChange={(e) => {
+          const v = e.target.value
+          void onEdit(track, { camelotId: v === '' ? null : (v as KeyId) })
+        }}
+        className={`${FIELD} w-28 shrink-0`}
+      >
+        <option value="">{t.crate.edit.keyNone}</option>
+        {KEYS_24.map((k) => (
+          <option key={k.id} value={k.id}>
+            {formatKey(k, mode).primary}
+          </option>
+        ))}
+      </select>
+      <input
+        type="text"
+        maxLength={ROLE_INPUT_MAX}
+        value={draft}
+        disabled={disabled}
+        aria-label={fmt(t.crate.edit.roleAria, { title: track.title })}
+        placeholder={t.crate.edit.rolePlaceholder}
+        autoComplete="off"
+        onChange={(e) => setDraft(e.target.value)}
+        onFocus={() => {
+          skipBlurRef.current = false
+        }}
+        onBlur={() => {
+          if (skipBlurRef.current) {
+            skipBlurRef.current = false
+            return
+          }
+          commit()
+        }}
+        onKeyDown={onKeyDown}
+        className={`${FIELD} min-w-0 flex-1`}
+      />
+    </div>
+  )
 }
 
 /** Fila de Modo Estudio: clave + relación, BPM con aviso, título, artista, rol y playlists. */
-export const StudioRowItem = memo(function StudioRowItem({ rel, refBpm, ...p }: StudioProps) {
+export const StudioRowItem = memo(function StudioRowItem({ rel, refBpm, onEdit, editDisabled, ...p }: StudioProps) {
   const sr = toStudioRow(p.track, rel)
   const warn = isBpmOutsideWarnRange(p.track.bpm, refBpm)
   const relText =
@@ -95,6 +195,7 @@ export const StudioRowItem = memo(function StudioRowItem({ rel, refBpm, ...p }: 
   const shown = sr.playlists.slice(0, MAX_BADGES)
   const extra = sr.playlists.length - shown.length
   return (
+    <div className="flex flex-col gap-1">
     <Shell {...p} cls="items-start py-2">
       <span className="flex w-16 shrink-0 flex-col">
         <span className="text-lg font-extrabold text-accent-text">{keyLabel(sr.camelotId, p.mode)}</span>
@@ -128,5 +229,7 @@ export const StudioRowItem = memo(function StudioRowItem({ rel, refBpm, ...p }: 
         )}
       </span>
     </Shell>
+      <RowEditor track={p.track} mode={p.mode} t={p.t} onEdit={onEdit} disabled={editDisabled} />
+    </div>
   )
 })

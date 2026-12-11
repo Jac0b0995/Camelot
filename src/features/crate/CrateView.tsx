@@ -4,8 +4,10 @@ import { KEYS_BY_ID } from '../../data/keys24'
 import { fmt } from '../../i18n/i18n'
 import { useT } from '../../i18n/langContext'
 import type { KeyId, NotationMode } from '../../types'
+import type { TrackPatch } from '../library/libraryRepo'
 import type { CrateTrack } from '../library/libraryTypes'
 import CrateFilters from './CrateFilters'
+import CrateStats from './CrateStats'
 import { CabinaRowItem, StudioRowItem } from './CrateRow'
 import {
   filterTracks,
@@ -115,6 +117,25 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   useEffect(() => {
     if (cabina) cancelPending()
   }, [cabina, cancelPending])
+
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
+  const { editTrack } = c
+  // Un solo guardado a la vez: un onBlur que coincida con un cambio de <select> no escribe en paralelo.
+  const onEdit = useCallback(
+    async (tr: CrateTrack, p: TrackPatch): Promise<boolean> => {
+      if (savingRef.current) return false
+      savingRef.current = true
+      setSaving(true)
+      try {
+        return await editTrack(tr, p)
+      } finally {
+        savingRef.current = false
+        setSaving(false)
+      }
+    },
+    [editTrack],
+  )
 
   const busy = state.busy || state.status === 'loading'
   const label = (k: KeyId) => formatKey(KEYS_BY_ID[k], mode).primary
@@ -307,6 +328,8 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
             />
           )}
 
+          {!cabina && <CrateStats tracks={tracks} mode={mode} t={t} onSelect={onSelect} />}
+
           <p role="status" aria-live="polite" className="text-xs text-ink-soft">
             {fmt(t.crate.showing, { shown: page.shown, total: page.total })}
           </p>
@@ -341,7 +364,7 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
                   {cabina ? (
                     <CabinaRowItem track={tr} active={active} mode={mode} t={t} onPick={onPick} />
                   ) : (
-                    <StudioRowItem track={tr} active={active} mode={mode} t={t} onPick={onPick} rel={rel} refBpm={refBpm} />
+                    <StudioRowItem track={tr} active={active} mode={mode} t={t} onPick={onPick} rel={rel} refBpm={refBpm} onEdit={onEdit} editDisabled={busy || saving} />
                   )}
                 </li>
               ))}
