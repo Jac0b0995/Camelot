@@ -6,10 +6,16 @@ import { useT } from '../../i18n/langContext'
 import type { KeyId, NotationMode } from '../../types'
 import type { TrackPatch } from '../library/libraryRepo'
 import type { CrateTrack } from '../library/libraryTypes'
+import CrateBreakPanel from './CrateBreakPanel'
 import CrateFilters from './CrateFilters'
+import CrateIntentPicker from './CrateIntentPicker'
+import CrateScopeToggle from './CrateScopeToggle'
 import CrateStats from './CrateStats'
 import { CabinaRowItem, StudioRowItem } from './CrateRow'
+import { shouldSuggestBreak } from './crateBreaks'
+import { intentFilter, rankByIntent, type IntentId } from './crateIntents'
 import {
+  computeLibraryStats,
   filterTracks,
   indexTracks,
   listPlaylists,
@@ -21,10 +27,13 @@ import {
   type CrateFilter,
 } from './crateEngine'
 import {
+  DEFAULT_SCOPE,
   DEFAULT_STUDIO_FILTERS,
   decodePlaylist,
   effectivePlaylistValue,
   isStudioFilterDefault,
+  toggleScope,
+  type ScopeState,
   type StudioFilterState,
 } from './crateFilterState'
 import { messageKey } from './crateMessages'
@@ -70,6 +79,10 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   const [refBpm, setRefBpm] = useState<number | null>(null)
   const [cabCompatible, setCabCompatible] = useState(true)
   const [cabBpmPct, setCabBpmPct] = useState(false)
+  const [scope, setScope] = useState<ScopeState>(DEFAULT_SCOPE)
+  const [intent, setIntent] = useState<IntentId | null>(null)
+  const [intentOpen, setIntentOpen] = useState(false)
+  const [breakOpen, setBreakOpen] = useState(false)
   const deferredQuery = useDeferredValue(filters.query)
   const { harmonic, bpmMode, bpmMin, bpmMax, sortBy } = filters
 
@@ -79,7 +92,7 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   const rel = useMemo(() => relationMap(active), [active])
 
   // Playlist efectiva: si la elegida ya no existe en la librería, vuelve a `all` (sin filtros fantasma).
-  const playlistVal = effectivePlaylistValue(filters.playlistVal, lists.playlists)
+  const playlistVal = effectivePlaylistValue(scope.current, lists.playlists)
   const playlist = decodePlaylist(playlistVal)
 
   const bpmToggleOn = isBpmToggleActive(refBpm)
@@ -87,24 +100,36 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
 
   const { sorted, sig } = useMemo(() => {
     if (cabina) {
-      const f = cabinaFilter({ anchor: active, refBpm, compatible: cabCompatible, bpmPct: cabBpmPct, playlist })
+      const base = cabinaFilter({ anchor: active, refBpm, compatible: cabCompatible, bpmPct: cabBpmPct, playlist })
+      if (intent !== null) {
+        const f = intentFilter(base, active, intent)
+        return {
+          sorted: rankByIntent(filterTracks(index, f), active, intent, refBpm),
+          sig: `C|${active}|${refBpm}|${cabinaOn}|${playlistVal}|${intent}`,
+        }
+      }
       return {
-        sorted: sortTracks(filterTracks(index, f), { by: 'harmonic', anchor: active, refBpm }),
-        sig: `C|${active}|${refBpm}|${cabCompatible}|${cabinaOn}|${playlistVal}`,
+        sorted: sortTracks(filterTracks(index, base), { by: 'harmonic', anchor: active, refBpm }),
+        sig: `C|${active}|${refBpm}|${cabCompatible}|${cabinaOn}|${playlistVal}|-`,
       }
     }
     let bpm: BpmFilter = { mode: 'off' }
     if (bpmMode === 'pct') bpm = { mode: 'pct', refBpm }
     else if (bpmMode === 'range')
       bpm = { mode: 'range', min: parseRefBpmInput(bpmMin), max: parseRefBpmInput(bpmMax) }
-    const f: CrateFilter = { anchor: active, harmonic, bpm, playlist, query: deferredQuery }
+    const base: CrateFilter = { anchor: active, harmonic, bpm, playlist, query: deferredQuery }
+    const f = intent !== null ? intentFilter(base, active, intent) : base
+    const found = filterTracks(index, f)
     return {
-      sorted: sortTracks(filterTracks(index, f), { by: sortBy, anchor: active, refBpm }),
-      sig: `S|${active}|${refBpm}|${harmonic}|${bpmMode}|${bpmMin}|${bpmMax}|${playlistVal}|${deferredQuery}|${sortBy}`,
+      sorted:
+        intent !== null && sortBy === 'harmonic'
+          ? rankByIntent(found, active, intent, refBpm)
+          : sortTracks(found, { by: sortBy, anchor: active, refBpm }),
+      sig: `S|${active}|${refBpm}|${harmonic}|${bpmMode}|${bpmMin}|${bpmMax}|${playlistVal}|${deferredQuery}|${sortBy}|${intent ?? '-'}`,
     }
     // `playlist` deriva de `playlistVal`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cabina, index, active, refBpm, cabCompatible, cabBpmPct, cabinaOn, playlistVal, harmonic, bpmMode, bpmMin, bpmMax, sortBy, deferredQuery])
+  }, [cabina, index, active, refBpm, cabCompatible, cabBpmPct, cabinaOn, playlistVal, intent, harmonic, bpmMode, bpmMin, bpmMax, sortBy, deferredQuery])
 
   // ---- Paginación (se reinicia al cambiar filtros efectivos, ancla, refBpm, modo o librería) ----
   const base = cabina ? CABINA_PAGE : STUDIO_PAGE
@@ -112,6 +137,13 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   const [pg, setPg] = useState({ sig: fullSig, limit: base })
   const limit = pg.sig === fullSig ? pg.limit : base
   const page = paginate(sorted, limit)
+
+  // Rupturas: solo con librería cargada (`hasLib`); `safeBreaks` corre dentro de `CrateBreakPanel` (solo abierto).
+  const hasLib = tracks.length > 0
+  const libStats = useMemo(() => computeLibraryStats(tracks), [tracks])
+  const suggestion = hasLib
+    ? shouldSuggestBreak({ matchCount: page.total, anchor: active, stats: libStats })
+    : { suggest: false, reason: null }
 
   const { cancelPending } = c
   useEffect(() => {
@@ -153,6 +185,26 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   const onReset = useCallback(() => {
     setFilters(DEFAULT_STUDIO_FILTERS)
     setRefBpm(null)
+    setIntent(null)
+    setBreakOpen(false)
+    setScope(DEFAULT_SCOPE)
+  }, [])
+  const onPlaylist = useCallback((v: string) => {
+    setScope((s) => ({ current: v, lastNamed: decodePlaylist(v).kind === 'name' ? v : s.lastNamed }))
+  }, [])
+  const onToggleScope = useCallback(() => setScope((s) => toggleScope(s, lists.playlists)), [lists.playlists])
+  const onJump = useCallback(
+    (k: KeyId) => {
+      onSelect(k)
+      setIntent(null)
+      setBreakOpen(false)
+      setIntentOpen(false)
+    },
+    [onSelect],
+  )
+  const onIntent = useCallback((next: IntentId | null) => {
+    setIntent(next)
+    if (next !== null) setIntentOpen(false)
   }, [])
 
   const onPick = useCallback(
@@ -190,7 +242,6 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
     </>
   )
 
-  const hasLib = tracks.length > 0
   const segCls = (on: boolean) => `${BTN} ${on ? 'bg-accent text-accent-ink' : 'bg-raised text-ink'}`
 
   return (
@@ -282,10 +333,10 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
                   : fmt(t.crate.cabina.anchor, { key: label(active) })}
               </p>
               <div role="group" aria-label={t.crate.cabina.levelAria} className="grid grid-cols-2 gap-2">
-                <button type="button" aria-pressed={cabCompatible} onClick={() => setCabCompatible(true)} className={segCls(cabCompatible)}>
+                <button type="button" disabled={intent !== null} aria-pressed={intent === null && cabCompatible} onClick={() => setCabCompatible(true)} className={segCls(intent === null && cabCompatible)}>
                   {t.crate.cabina.compatible}
                 </button>
-                <button type="button" aria-pressed={!cabCompatible} onClick={() => setCabCompatible(false)} className={segCls(!cabCompatible)}>
+                <button type="button" disabled={intent !== null} aria-pressed={intent === null && !cabCompatible} onClick={() => setCabCompatible(false)} className={segCls(intent === null && !cabCompatible)}>
                   {t.crate.cabina.exact}
                 </button>
               </div>
@@ -304,14 +355,58 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
                   {t.crate.cabina.bpmHint}
                 </p>
               )}
-              <select
-                aria-label={t.crate.cabina.playlistAria}
-                value={playlistVal}
-                onChange={(e) => patch({ playlistVal: e.target.value })}
-                className={SELECT}
-              >
-                {playlistOptions}
-              </select>
+              {intent !== null && <p className="text-xs text-ink-soft">{t.crate.intent.cabinaLevelNote}</p>}
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label={t.crate.cabina.playlistAria}
+                  value={playlistVal}
+                  onChange={(e) => onPlaylist(e.target.value)}
+                  className={SELECT}
+                >
+                  {playlistOptions}
+                </select>
+                <CrateScopeToggle t={t} scope={scope} playlists={lists.playlists} onToggle={onToggleScope} />
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  aria-expanded={intentOpen}
+                  aria-controls="crate-intents"
+                  onClick={() => setIntentOpen((v) => !v)}
+                  className={`${BTN} min-w-0 flex-1 truncate ${intent !== null ? 'bg-accent text-accent-ink' : 'bg-raised text-ink'}`}
+                >
+                  {intent !== null
+                    ? fmt(t.crate.intent.openActive, { label: t.crate.intent.items[intent].label })
+                    : t.crate.intent.open}
+                  <span aria-hidden="true">{intentOpen ? ' ▴' : ' ▾'}</span>
+                </button>
+                {intent !== null && (
+                  <button type="button" onClick={() => onIntent(null)} className={`${BTN} bg-raised text-ink`}>
+                    {t.crate.intent.clear}
+                  </button>
+                )}
+              </div>
+              {intentOpen && (
+                <div id="crate-intents">
+                  <CrateIntentPicker t={t} value={intent} onChange={onIntent} layout="grid" />
+                </div>
+              )}
+              {hasLib && suggestion.suggest && suggestion.reason !== null && (
+                <div role="status" aria-live="polite" className="flex flex-col gap-2 rounded-xl bg-surface p-3 text-sm text-ink-body">
+                  <p>{t.crate.breaks.reason[suggestion.reason]}</p>
+                  <button
+                    type="button"
+                    aria-expanded={breakOpen}
+                    onClick={() => setBreakOpen((v) => !v)}
+                    className={`${BTN} bg-raised text-ink`}
+                  >
+                    {breakOpen ? t.crate.breaks.hide : t.crate.breaks.show}
+                  </button>
+                </div>
+              )}
+              {hasLib && suggestion.suggest && breakOpen && (
+                <CrateBreakPanel t={t} anchor={active} mode={mode} stats={libStats} max={1} onJump={onJump} />
+              )}
             </div>
           ) : (
             <CrateFilters
@@ -321,11 +416,38 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
               onRefText={onRefText}
               onClearRef={onClearRef}
               onReset={onReset}
-              isDefault={isStudioFilterDefault({ ...filters, playlistVal })}
+              isDefault={isStudioFilterDefault({ ...filters, playlistVal }) && intent === null && refBpm === null}
               playlists={lists.playlists}
               noneCount={lists.none}
               playlistVal={playlistVal}
+              onPlaylist={onPlaylist}
+              scopeToggle={<CrateScopeToggle t={t} scope={scope} playlists={lists.playlists} onToggle={onToggleScope} />}
+              intent={intent}
+              onIntent={onIntent}
             />
+          )}
+
+          {!cabina && (
+            <div className="flex flex-col gap-2">
+              <div className={`flex flex-wrap items-center gap-2 rounded-xl p-3 text-sm text-ink-body ${suggestion.suggest ? 'bg-surface ring-1 ring-amber-400' : 'bg-surface'}`}>
+                <button
+                  type="button"
+                  aria-expanded={breakOpen}
+                  onClick={() => setBreakOpen((v) => !v)}
+                  className={`${BTN} bg-raised text-ink`}
+                >
+                  {breakOpen ? t.crate.breaks.hide : t.crate.breaks.show}
+                </button>
+                {suggestion.suggest && suggestion.reason !== null && (
+                  <p role="status" aria-live="polite" className="min-w-0 flex-1">
+                    {t.crate.breaks.reason[suggestion.reason]}
+                  </p>
+                )}
+              </div>
+              {breakOpen && (
+                <CrateBreakPanel t={t} anchor={active} mode={mode} stats={libStats} max={3} onJump={onJump} />
+              )}
+            </div>
           )}
 
           {!cabina && <CrateStats tracks={tracks} mode={mode} t={t} onSelect={onSelect} />}
@@ -350,7 +472,7 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
                     </button>
                   )}
                   {playlistVal !== 'all' && (
-                    <button type="button" onClick={() => patch({ playlistVal: 'all' })} className={`${BTN} bg-raised text-ink`}>
+                    <button type="button" onClick={() => onPlaylist('all')} className={`${BTN} bg-raised text-ink`}>
                       {t.crate.cabina.allPlaylists}
                     </button>
                   )}

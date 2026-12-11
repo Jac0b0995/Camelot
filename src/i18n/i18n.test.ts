@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { KEYS_24 } from '../data/keys24';
 import { MIX_MOVES } from '../data/moves';
+import { safeBreaks } from '../features/crate/crateBreaks';
+import { INTENT_IDS } from '../features/crate/crateIntents';
 import { ERR_CODES, NOTICE_CODES, WARN_CODES, errorKey, messageKey, warningKey } from '../features/crate/crateMessages';
 import { en } from './en';
 import { es } from './es';
@@ -69,7 +71,7 @@ describe('paridad ES/EN', () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     const a = paths(es).length;
     expect(a).toBe(paths(en).length);
-    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria', 'crate.confirmReplaceBody', 'crate.confirmClearBody', 'crate.count', 'crate.showing', 'crate.more', 'crate.trackAria', 'crate.warnItem', 'crate.filters.playlistNone', 'crate.filters.playlistOption', 'crate.cabina.anchor', 'crate.cabina.anchorBpm', 'crate.badge.morePlaylists', 'crate.edit.keyAria', 'crate.edit.roleAria', 'crate.stats.summary', 'crate.stats.total', 'crate.stats.missingKey', 'crate.stats.missingBpm', 'crate.stats.bpmRange', 'crate.stats.keyButton', 'crate.stats.keyButtonAria', 'crate.stats.saturatedButton']) {
+    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria', 'crate.confirmReplaceBody', 'crate.confirmClearBody', 'crate.count', 'crate.showing', 'crate.more', 'crate.trackAria', 'crate.warnItem', 'crate.filters.playlistNone', 'crate.filters.playlistOption', 'crate.cabina.anchor', 'crate.cabina.anchorBpm', 'crate.badge.morePlaylists', 'crate.edit.keyAria', 'crate.edit.roleAria', 'crate.stats.summary', 'crate.stats.total', 'crate.stats.missingKey', 'crate.stats.missingBpm', 'crate.stats.bpmRange', 'crate.stats.keyButton', 'crate.stats.keyButtonAria', 'crate.stats.saturatedButton', 'crate.intent.openActive', 'crate.breaks.target', 'crate.breaks.tracks', 'crate.breaks.noTracks', 'crate.breaks.jump', 'crate.breaks.jumpAria', 'crate.scope.backTo']) {
       const get = (d: object) => key.split('.').reduce<unknown>((x, p) => (x as Record<string, unknown>)[p], d) as string;
       expect(ph(get(en))).toBe(ph(get(es)));
     }
@@ -98,6 +100,32 @@ describe('claves de crateMessages en el diccionario', () => {
         const v = get(d, k);
         expect(typeof v, k).toBe('string');
         expect((v as string).trim().length, k).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('F3-04: intenciones, rupturas y alcance', () => {
+  it('todas las intenciones tienen label y hint en es y en', () => {
+    for (const d of [es, en]) {
+      for (const id of INTENT_IDS) {
+        expect(d.crate.intent.items[id].label.trim().length, id).toBeGreaterThan(0);
+        expect(d.crate.intent.items[id].hint.trim().length, id).toBeGreaterThan(0);
+      }
+    }
+  });
+  it('razones de ruptura traducidas', () => {
+    for (const d of [es, en]) {
+      for (const r of ['none', 'few', 'saturated'] as const) expect(d.crate.breaks.reason[r].trim().length, r).toBeGreaterThan(0);
+    }
+  });
+  it('los movimientos de ruptura tienen emotion y eq en es y en', () => {
+    const ids = new Set(KEYS_24.flatMap((k) => safeBreaks(k.id).map((b) => b.moveId)));
+    expect(ids.size).toBeGreaterThan(0);
+    for (const d of [es, en]) {
+      for (const id of ids) {
+        expect(d.moves[id].emotion.trim().length, id).toBeGreaterThan(0);
+        expect(d.moves[id].eq.trim().length, id).toBeGreaterThan(0);
       }
     }
   });

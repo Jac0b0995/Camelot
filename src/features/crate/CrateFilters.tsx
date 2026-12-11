@@ -1,4 +1,7 @@
+import type { ReactNode } from 'react'
 import { fmt } from '../../i18n/i18n'
+import CrateIntentPicker from './CrateIntentPicker'
+import type { IntentId } from './crateIntents'
 import type { useT } from '../../i18n/langContext'
 import type { HarmonicLevel, SortBy } from './crateEngine'
 import type { BpmMode, StudioFilterState } from './crateFilterState'
@@ -24,6 +27,10 @@ interface Props {
   noneCount: number
   /** Valor de playlist ya saneado (nunca apunta a una playlist inexistente). */
   playlistVal: string
+  onPlaylist: (value: string) => void
+  scopeToggle: ReactNode
+  intent: IntentId | null
+  onIntent: (next: IntentId | null) => void
 }
 
 const LEVELS: readonly HarmonicLevel[] = ['all', 'compatible', 'extended', 'exact']
@@ -41,6 +48,10 @@ export default function CrateFilters({
   playlists,
   noneCount,
   playlistVal,
+  onPlaylist,
+  scopeToggle,
+  intent,
+  onIntent,
 }: Props) {
   const f = t.crate.filters
   const bpmLabel: Record<BpmMode, string> = { off: f.bpmOff, pct: f.bpmPct, range: f.bpmRange }
@@ -71,6 +82,12 @@ export default function CrateFilters({
       <div className="flex flex-col gap-1">
         <span className={LBL}>{f.harmonic}</span>
         {Seg(f.harmonic, LEVELS, value.harmonic, (k) => f[k], (k) => onChange({ harmonic: k }))}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span className={LBL}>{t.crate.intent.title}</span>
+        <CrateIntentPicker t={t} value={intent} onChange={onIntent} layout="wrap" />
+        {intent !== null && <p className="text-xs text-ink-soft">{t.crate.intent.studioNote}</p>}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -120,18 +137,21 @@ export default function CrateFilters({
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={LBL}>{f.playlist}</span>
-          <select value={playlistVal} onChange={(e) => onChange({ playlistVal: e.target.value })} className={FIELD}>
-            <option value="all">{f.playlistAll}</option>
-            <option value="none">{fmt(f.playlistNone, { count: noneCount })}</option>
-            {playlists.map((p) => (
-              <option key={p.name} value={`name:${p.name}`}>
-                {fmt(f.playlistOption, { name: p.name, count: p.count })}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex min-w-0 flex-1 items-end gap-2">
+          <label className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className={LBL}>{f.playlist}</span>
+            <select value={playlistVal} onChange={(e) => onPlaylist(e.target.value)} className={FIELD}>
+              <option value="all">{f.playlistAll}</option>
+              <option value="none">{fmt(f.playlistNone, { count: noneCount })}</option>
+              {playlists.map((p) => (
+                <option key={p.name} value={`name:${p.name}`}>
+                  {fmt(f.playlistOption, { name: p.name, count: p.count })}
+                </option>
+              ))}
+            </select>
+          </label>
+          {scopeToggle}
+        </div>
         <label className="flex min-w-0 flex-1 flex-col gap-1">
           <span className={LBL}>{f.sort}</span>
           <select

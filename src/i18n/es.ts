@@ -1,6 +1,7 @@
 import { RESCATE_3S } from '../data/cabina'
 import { TIPS } from '../data/keys24'
 import { MIX_MOVES, type MoveId } from '../data/moves'
+import type { IntentId } from '../features/crate/crateIntents'
 import type { ErrCode, NoticeCode, WarnCode } from '../features/crate/crateMessages'
 import type { KeyId, NotationMode } from '../types'
 
@@ -132,6 +133,49 @@ export const es = {
       widen: 'Ampliar a Compatible',
       dropPct: 'Quitar BPM ±6 %',
       allPlaylists: 'Todas las playlists',
+    },
+    intent: {
+      title: 'Intención de mezcla',
+      aria: 'Intenciones de mezcla',
+      open: 'Intención',
+      openActive: 'Intención: {label}',
+      clear: 'Quitar intención',
+      studioNote: 'Con una intención activa, ella sustituye al nivel armónico.',
+      cabinaLevelNote: 'La intención sustituye a Compatible/Exacto.',
+      items: {
+        hold: { label: 'Mantener', hint: 'Misma clave: continuidad total.' },
+        lift: { label: 'Subir', hint: 'Hacia arriba en la rueda: más energía.' },
+        ease: { label: 'Bajar', hint: 'Hacia abajo en la rueda: relajar.' },
+        color: { label: 'Color', hint: 'Relativo mayor/menor: cambia el color sin salto.' },
+        boost: { label: 'Impulso', hint: 'Salto de energía con pocas notas en común.' },
+        contrast: { label: 'Contraste', hint: 'Paralelo o giro marcado: contraste audible.' },
+      } satisfies Record<IntentId, { label: string; hint: string }>,
+    },
+    breaks: {
+      title: 'Ruptura segura',
+      aria: 'Rupturas seguras',
+      show: 'Ver ruptura segura',
+      hide: 'Ocultar ruptura',
+      reason: {
+        none: 'Sin coincidencias con estos filtros.',
+        few: 'Pocas coincidencias con estos filtros.',
+        saturated: 'Tu ancla está saturada en la librería.',
+      },
+      target: 'Ruptura a {key}',
+      tracks: '{count} pistas en {key}',
+      noTracks: 'Sin pistas en {key}: no hay a dónde saltar.',
+      emotion: 'Efecto',
+      eq: 'Técnica EQ',
+      bassGuard: 'Graves < 250 Hz: corta el grave de la pista entrante antes de mezclar.',
+      bpmGuard: 'BPM ±6 %: acerca los BPM antes de la ruptura.',
+      jump: 'Ir a {key}',
+      jumpAria: 'Fijar {key} como tono ancla y salir de la ruptura',
+    },
+    scope: {
+      toCollection: 'Colección',
+      backTo: 'Volver a {name}',
+      aria: 'Alcance: playlist o colección completa',
+      unavailable: 'No hay playlist a la que alternar',
     },
     edit: {
       keyAria: 'Tono de {title}',

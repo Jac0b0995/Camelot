@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { MIX_MOVES, getMovesForKey } from '../../data/moves'
 import type { CrateTrack } from '../library/libraryTypes'
 import { DEFAULT_FILTER, KEY_ORDER, filterTracks, indexTracks } from './crateEngine'
+import { cabinaFilter } from './crateViewModel'
 import {
   INTENT_IDS,
   INTENT_MOVES,
@@ -143,5 +144,24 @@ describe('rankByIntent', () => {
     const y = tr({ camelotId: '9A', bpm: 140 })
     expect(rankByIntent([y, x], '8A', 'lift').map((t) => t.id)).toEqual([x.id, y.id])
     expect(rankByIntent([], '8A', 'lift')).toEqual([])
+  })
+})
+
+describe('intentFilter sobre cabinaFilter (F3-04 Ola 2)', () => {
+  it('anula harmonic y conserva BPM y playlist; boost/contrast no quedan en 0', () => {
+    for (const intent of ['boost', 'contrast'] as const) {
+      const base = cabinaFilter({
+        anchor: '8B',
+        refBpm: 124,
+        compatible: true,
+        bpmPct: true,
+        playlist: { kind: 'name', name: 'A' },
+      })
+      const f = intentFilter(base, '8B', intent)
+      expect(f.harmonic).toBe('all')
+      expect(f.bpm).toEqual(base.bpm)
+      expect(f.playlist).toEqual(base.playlist)
+      expect(f.keys?.size ?? 0).toBeGreaterThan(0)
+    }
   })
 })
