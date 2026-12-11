@@ -134,6 +134,20 @@ describe('filterTracks', () => {
     expect(ids(filterTracks(idx, f({ anchor: '8A', harmonic: 'compatible' })))).toEqual([a.id, b.id])
     expect(filterTracks(idx, f({ anchor: '8A', harmonic: 'all' }))).toHaveLength(4)
   })
+  it('keys (F3-04): restringe a las claves dadas; sin clave se excluye; vacío no deja nada', () => {
+    expect(ids(filterTracks(idx, f({ keys: new Set<KeyId>(['9A', '3B']) })))).toEqual([b.id, c.id])
+    expect(filterTracks(idx, f({ keys: new Set<KeyId>() }))).toEqual([])
+  })
+  it('keys se combina en AND con harmonic, BPM y playlist', () => {
+    const keys = new Set<KeyId>(['8A', '9A'])
+    expect(ids(filterTracks(idx, f({ anchor: '8A', harmonic: 'exact', keys })))).toEqual([a.id])
+    expect(ids(filterTracks(idx, f({ keys, playlist: { kind: 'name', name: 'Peak' } })))).toEqual([b.id])
+    expect(ids(filterTracks(idx, f({ keys, bpm: { mode: 'range', min: 125, max: null } })))).toEqual([b.id])
+  })
+  it('regresión: sin keys (undefined) el resultado es idéntico al de antes', () => {
+    expect(filterTracks(idx, f({ keys: undefined }))).toEqual(filterTracks(idx, f()))
+    expect(ids(filterTracks(idx, f({ anchor: '8A', harmonic: 'compatible' })))).toEqual([a.id, b.id])
+  })
   it('sin ancla el filtro armónico no se aplica', () => {
     expect(filterTracks(idx, f({ anchor: null, harmonic: 'exact' }))).toHaveLength(4)
   })

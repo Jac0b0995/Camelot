@@ -70,6 +70,9 @@ export function esModuloTeoria(ruta) {
       'src/features/crate/crateActions.ts',
       'src/features/crate/crateFilterState.ts',
       'src/features/crate/crateStatsView.ts',
+      // F3-04: Intenciones y Rupturas Seguras (puros)
+      'src/features/crate/crateIntents.ts',
+      'src/features/crate/crateBreaks.ts',
     ].includes(r)
   )
 }

@@ -112,6 +112,8 @@ export interface CrateFilter {
   bpm: BpmFilter
   playlist: PlaylistFilter
   query: string
+  /** Claves admitidas adicionales (p. ej. destinos de una Intención). Se combina con `harmonic` (AND). Vacío = nada coincide. */
+  keys?: ReadonlySet<KeyId>
 }
 
 export const DEFAULT_FILTER: CrateFilter = {
@@ -149,6 +151,7 @@ export function filterTracks(index: readonly IndexedTrack[], f: CrateFilter): Cr
   const out: CrateTrack[] = []
   for (const { track, search } of index) {
     if (keys && (track.camelotId === null || !keys.has(track.camelotId))) continue
+    if (f.keys && (track.camelotId === null || !f.keys.has(track.camelotId))) continue
     if (!matchesBpm(track.bpm, f.bpm)) continue
     if (!matchesPlaylist(track, f.playlist)) continue
     if (tokens.length > 0 && !tokens.every((tk) => search.includes(tk))) continue
