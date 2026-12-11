@@ -18,15 +18,24 @@ const pase: PassInfo = {
 
 describe('decidirLatido', () => {
   it.each([
-    ['allow → suspended limpia pase', { permitiaAntes: true, decision: 'suspended', guardOk: true, mismatch: false }, 'limpiar'],
-    ['allow → expired limpia pase', { permitiaAntes: true, decision: 'expired', guardOk: true, mismatch: false }, 'limpiar'],
-    ['pending → allow revincula', { permitiaAntes: false, decision: 'allow', guardOk: false, mismatch: false }, 'revincular'],
-    ['mismatch de dispositivo', { permitiaAntes: true, decision: 'allow', guardOk: true, mismatch: true }, 'mismatch'],
-    ['todo bien renueva', { permitiaAntes: true, decision: 'allow', guardOk: true, mismatch: false }, 'renovar'],
-    ['allow con guard no ok: nada', { permitiaAntes: true, decision: 'allow', guardOk: false, mismatch: true }, 'nada'],
-    ['sigue pending: nada', { permitiaAntes: false, decision: 'pending', guardOk: false, mismatch: false }, 'nada'],
+    ['allow → suspended limpia pase', { permitiaAntes: true, decision: 'suspended', guardOk: true }, 'limpiar'],
+    ['allow → expired limpia pase', { permitiaAntes: true, decision: 'expired', guardOk: true }, 'limpiar'],
+    ['pending → allow revincula (carga completa)', { permitiaAntes: false, decision: 'allow', guardOk: false }, 'revincular'],
+    ['todo bien renueva', { permitiaAntes: true, decision: 'allow', guardOk: true }, 'renovar'],
+    ['allow con guard no ok: nada', { permitiaAntes: true, decision: 'allow', guardOk: false }, 'nada'],
+    ['sigue pending: nada', { permitiaAntes: false, decision: 'pending', guardOk: false }, 'nada'],
   ] as const)('%s', (_n, entrada, esperado) => {
     expect(decidirLatido(entrada)).toBe(esperado);
+  });
+
+  it('F4-01 (D2): el latido nunca devuelve una acción que expulse por slot', () => {
+    const acciones = new Set<string>();
+    for (const permitiaAntes of [true, false]) {
+      for (const decision of ['allow', 'pending', 'suspended', 'expired'] as const) {
+        for (const guardOk of [true, false]) acciones.add(decidirLatido({ permitiaAntes, decision, guardOk }));
+      }
+    }
+    expect([...acciones].sort()).toEqual(['limpiar', 'nada', 'renovar', 'revincular']);
   });
 });
 

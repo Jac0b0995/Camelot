@@ -255,6 +255,35 @@ export const es = {
       DOWNLOAD_FAILED: 'No se pudo iniciar la descarga.',
     } satisfies Record<NoticeCode, string>,
   },
+  // F4-01: control de dispositivos «1 PC + 1 Móvil».
+  devices: {
+    type: { desktop: 'PC', mobile: 'Móvil' },
+    label: { windows: 'Windows', macos: 'macOS', linux: 'Linux', ios: 'iOS', android: 'Android', other: 'Otro sistema' },
+    limit: {
+      title: 'Límite de dispositivos',
+      conflictBody:
+        'Tu cuenta ya tiene un {type} registrado. Se permite 1 PC y 1 móvil. Si lo reemplazas por este equipo, el anterior perderá el acceso cuando vuelva a conectarse.',
+      limitBody:
+        'Ya usaste los 2 cambios de dispositivo permitidos en 30 días. Espera a que venza el más antiguo o escribe al administrador.',
+      note: 'Máximo 2 cambios cada 30 días.',
+      replace: 'Reemplazar mi {type} por este equipo',
+      replacing: 'Reemplazando…',
+      needOnline: 'Necesitas conexión a internet para cambiar de dispositivo.',
+      retry: 'Reintentar',
+      signOut: 'Cerrar sesión',
+      contactAdmin: 'Escribir al administrador por WhatsApp',
+      contactMsg: 'Hola, mi cuenta de Camelot ({email}) alcanzó el límite de cambios de dispositivo.',
+    },
+    profile: {
+      title: 'Dispositivos',
+      hint: '1 PC + 1 móvil. Máximo 2 cambios cada 30 días.',
+      slot: '{type} · {label}',
+      free: 'Libre',
+      current: 'este equipo',
+      offline: 'Conéctate a internet para ver tus dispositivos.',
+      loading: 'Cargando dispositivos…',
+    },
+  },
   risk: { safe: 'Seguro', medium: 'Medio', high: 'Arriesgado' },
   rescue: RESCATE_3S.map(({ titulo, accion }) => ({ titulo, accion })),
   moves: Object.fromEntries(

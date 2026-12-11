@@ -14,6 +14,11 @@ const NO_CONFIG = 'Supabase no está configurado.';
 
 const normalizar = (email: string): string => email.trim().toLowerCase();
 
+/** `device_slots` aún no existe (42P01 / PGRST205 / 404): despliegue gradual, no es un fallo del Admin. */
+function tablaInexistente(e: { code?: string; status?: number }): boolean {
+  return e.code === '42P01' || e.code === 'PGRST205' || e.status === 404;
+}
+
 export const authService = {
   async signUp(email: string, password: string): Promise<AuthResult> {
     if (!supabase) return { error: NO_CONFIG };
@@ -124,10 +129,16 @@ export const authService = {
     }
   },
 
-  /** Admin: desvincula el dispositivo. Limpia SOLO `device_id` y `device_label`; no toca estado, vencimiento ni acreditación. */
+  /**
+   * Admin: libera los dispositivos. Borra los slots PC/Móvil del usuario (`device_slots`) y limpia el legado
+   * `profiles.device_id`/`device_label`; no toca estado, vencimiento ni acreditación.
+   * Si `device_slots` aún no existe (migración 003 sin ejecutar) se ignora y se limpia solo el legado.
+   */
   async adminResetDevice(targetId: string): Promise<{ error: string | null }> {
     if (!supabase) return { error: NO_CONFIG };
     try {
+      const { error: errSlots } = await supabase.from('device_slots').delete().eq('user_id', targetId);
+      if (errSlots && !tablaInexistente(errSlots)) return { error: mensajeDeError(errSlots, 'datos') };
       const { data, error } = await supabase
         .from('profiles')
         .update({ device_id: null, device_label: null })

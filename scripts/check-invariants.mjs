@@ -73,6 +73,8 @@ export function esModuloTeoria(ruta) {
       // F3-04: Intenciones y Rupturas Seguras (puros)
       'src/features/crate/crateIntents.ts',
       'src/features/crate/crateBreaks.ts',
+      // F4-01: reglas puras de 1 PC + 1 Movil (fail-open). El servicio vive en src/services.
+      'src/features/devices/deviceSlotPolicy.ts',
     ].includes(r)
   )
 }
@@ -125,6 +127,64 @@ export function checkWrangler(tracked, existe) {
   for (const n of nombres) {
     if (existe(n) || tracked.includes(n)) fallos.push({ regla: 'WRANGLER', archivo: n })
   }
+  return fallos
+}
+
+export const RUTA_SQL_SLOTS = 'supabase/migrations/003_device_slots.sql'
+export const RUTA_WORKFLOW_STAGING = '.github/workflows/deploy-staging.yml'
+
+// Los comentarios SQL pueden nombrar cosas prohibidas; solo se revisa codigo.
+function sqlSinComentarios(texto) {
+  return texto.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--.*$/gm, '')
+}
+
+// F4-01: guardas estaticas de la migracion de device_slots (RLS estricta, 1 PC + 1 Movil sin carreras).
+// Nunca imprime el texto: solo regla, archivo y un codigo fijo del chequeo que falla.
+export function checkDeviceSlotsSql(texto, ruta = RUTA_SQL_SLOTS) {
+  const sql = sqlSinComentarios(texto)
+  const debe = [
+    ['rls', /ALTER\s+TABLE\s+public\.device_slots\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+    ['unique-tipo', /UNIQUE\s*\(\s*user_id\s*,\s*device_type\s*\)/i],
+    ['unique-device', /UNIQUE\s*\(\s*user_id\s*,\s*device_id\s*\)/i],
+    ['cascade', /REFERENCES\s+public\.profiles\s*\(\s*id\s*\)\s+ON\s+DELETE\s+CASCADE/i],
+    ['check-tipo', /CHECK\s*\(\s*device_type\s+IN\s*\(\s*'desktop'\s*,\s*'mobile'\s*\)\s*\)/i],
+    ['revoke-tabla', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.device_slots\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i],
+    ['select-propio', /FOR\s+SELECT[\s\S]*?USING\s*\(\s*auth\.uid\(\)\s*=\s*user_id\s*\)/i],
+    ['rpc-definer', /FUNCTION\s+public\.claim_device_slot[\s\S]*?SECURITY\s+DEFINER\s+SET\s+search_path\s*=\s*public/i],
+    ['rpc-lock', /pg_advisory_xact_lock\s*\(/i],
+    ['rpc-revoke', /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.claim_device_slot\([^)]*\)\s+FROM\s+PUBLIC\s*,\s*anon/i],
+  ]
+  const noDebe = [
+    ['politica-abierta', /(USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i],
+    ['grant-anon', /\bTO\s+[^;\n]*\b(anon|public)\b/i],
+    ['service-role', /service_role|sb_secret_/i],
+    ['politica-escritura', /CREATE\s+POLICY[^;]*?ON\s+public\.device_slots\s+FOR\s+(INSERT|UPDATE|ALL)\b/i],
+  ]
+  const fallos = []
+  for (const [codigo, re] of debe) if (!re.test(sql)) fallos.push({ regla: 'DEVICE-SLOTS-SQL', archivo: ruta, detalle: codigo })
+  for (const [codigo, re] of noDebe) if (re.test(sql)) fallos.push({ regla: 'DEVICE-SLOTS-SQL', archivo: ruta, detalle: codigo })
+  return fallos
+}
+
+// F4-01: el workflow de Staging nunca debe poder desplegar sobre produccion.
+export function checkStagingWorkflow(texto, ruta = RUTA_WORKFLOW_STAGING) {
+  const yml = texto.replace(/(^|\s)#.*$/gm, '$1')
+  const debe = [
+    ['nombre-staging', /--name\s+camelot-pwa-staging(?![\w-])/],
+    ['environment-staging', /^\s*environment:\s*staging\s*$/m],
+    ['smoke-site-url', /\bSTAGING_SITE_URL\b/],
+    ['smoke-falla-si-vacio', /-z\s+"\$\{STAGING_SITE_URL\}"[\s\S]{0,300}?exit\s+1/],
+    ['necesita-ci', /needs:\s*ci\b/],
+  ]
+  const noDebe = [
+    ['nombre-produccion', /--name\s+camelot-pwa(?![\w-])/],
+    ['environment-produccion', /environment:\s*['"]?production\b/i],
+    ['wrangler-config', /wrangler\.(toml|jsonc?)/],
+    ['grupo-produccion', /group:\s*deploy-production/],
+  ]
+  const fallos = []
+  for (const [codigo, re] of debe) if (!re.test(yml)) fallos.push({ regla: 'STAGING', archivo: ruta, detalle: codigo })
+  for (const [codigo, re] of noDebe) if (re.test(yml)) fallos.push({ regla: 'STAGING', archivo: ruta, detalle: codigo })
   return fallos
 }
 
@@ -185,13 +245,15 @@ export function main() {
     ...checkTheoryOfflineBoundary(src.filter((a) => esModuloTeoria(a.ruta))),
     ...checkInv6(archivos6, tracked),
     ...checkWrangler(tracked, existsSync),
+    ...checkDeviceSlotsSql(leer(RUTA_SQL_SLOTS)),
+    ...checkStagingWorkflow(leer(RUTA_WORKFLOW_STAGING)),
   ]
 
   if (fallos.length) {
-    for (const { regla, archivo } of fallos) console.error(`${regla} ${archivo}`)
+    for (const { regla, archivo, detalle } of fallos) console.error(`${regla} ${archivo}${detalle ? ` [${detalle}]` : ''}`)
     process.exit(1)
   }
-  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER)')
+  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER, DEVICE-SLOTS-SQL, STAGING)')
 }
 
 if (Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url) {

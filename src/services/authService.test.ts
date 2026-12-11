@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { auth, fromResult, fakeSupabase } = vi.hoisted(() => {
+const { auth, fromResult, fakeSupabase, reset } = vi.hoisted(() => {
   const auth = {
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
@@ -10,8 +10,30 @@ const { auth, fromResult, fakeSupabase } = vi.hoisted(() => {
   };
   const fromResult: { value: { data: unknown; error: unknown } } = { value: { data: null, error: null } };
   const cadena = { eq: () => cadena, maybeSingle: () => Promise.resolve(fromResult.value) };
-  const fakeSupabase = { auth, from: () => ({ select: () => cadena }) };
-  return { auth, fromResult, fakeSupabase };
+  // Reset de dispositivos (F4-01): registra el orden de operaciones y devuelve resultados configurables.
+  const reset = {
+    ops: [] as string[],
+    slots: { error: null } as { error: unknown },
+    perfil: { data: [{ id: 'u2' }], error: null } as { data: unknown; error: unknown },
+  };
+  const fakeSupabase = {
+    auth,
+    from: (tabla: string) => ({
+      select: () => cadena,
+      delete: () => ({
+        eq: (col: string, val: string) => (reset.ops.push(`delete ${tabla} ${col}=${val}`), Promise.resolve(reset.slots)),
+      }),
+      update: (cambios: Record<string, unknown>) => {
+        const c = {
+          eq: (col: string, val: string) => (reset.ops.push(`update ${tabla} ${Object.keys(cambios).sort().join(',')} ${col}=${val}`), c),
+          neq: () => c,
+          select: () => Promise.resolve(reset.perfil),
+        };
+        return c;
+      },
+    }),
+  };
+  return { auth, fromResult, fakeSupabase, reset };
 });
 
 vi.mock('./supabase', () => ({ supabase: fakeSupabase }));
@@ -20,6 +42,9 @@ import { authService } from './authService';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  reset.ops.length = 0;
+  reset.slots = { error: null };
+  reset.perfil = { data: [{ id: 'u2' }], error: null };
   vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: vi.fn() });
 });
@@ -86,6 +111,35 @@ describe('authService.getProfile', () => {
   it('fallo de red: offline=true', async () => {
     fromResult.value = { data: null, error: { message: 'Failed to fetch' } };
     expect(await authService.getProfile('u1')).toEqual({ profile: null, offline: true, error: false });
+  });
+});
+
+describe('authService.adminResetDevice (F4-01, D3)', () => {
+  it('borra los slots del usuario y limpia el legado profiles.device_id/device_label', async () => {
+    expect(await authService.adminResetDevice('u2')).toEqual({ error: null });
+    expect(reset.ops).toEqual(['delete device_slots user_id=u2', 'update profiles device_id,device_label id=u2']);
+  });
+
+  it.each([
+    ['42P01', { code: '42P01', message: 'relation does not exist' }],
+    ['PGRST205', { code: 'PGRST205', message: 'Could not find the table' }],
+    ['404', { message: 'Not Found', status: 404 }],
+  ])('tabla device_slots inexistente (%s, 003 sin ejecutar): se ignora y limpia el legado', async (_n, err) => {
+    reset.slots = { error: err };
+    expect(await authService.adminResetDevice('u2')).toEqual({ error: null });
+    expect(reset.ops).toContain('update profiles device_id,device_label id=u2');
+  });
+
+  it('otro error al borrar slots (p. ej. 403) se informa y NO toca profiles', async () => {
+    reset.slots = { error: { message: 'permission denied', status: 403 } };
+    const r = await authService.adminResetDevice('u2');
+    expect(r.error).toBeTruthy();
+    expect(reset.ops).toEqual(['delete device_slots user_id=u2']);
+  });
+
+  it('cuenta inexistente o sin permiso (0 filas en profiles) → error', async () => {
+    reset.perfil = { data: [], error: null };
+    expect((await authService.adminResetDevice('u2')).error).toContain('No se pudo guardar');
   });
 });
 

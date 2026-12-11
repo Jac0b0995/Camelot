@@ -1,7 +1,9 @@
-import { supabase } from './supabase';
+import { readDeviceEnv } from '../features/devices/deviceEnv';
+import { classifyDevice, coarseLabel, decideSlotOutcome } from '../features/devices/deviceSlotPolicy';
+import { deviceSlotService } from './deviceSlotService';
 import { storageService } from './storageService';
 import { WHATSAPP_MARCADOR } from './whatsapp';
-import type { AccessStatus, AppSettings, GuardResult, Profile } from '../types';
+import type { AccessStatus, AppSettings, BlockReason, GuardResult, Profile } from '../types';
 
 const DEVICE_KEY = 'device_id';
 const PASS_KEY = 'offline_pass';
@@ -41,7 +43,7 @@ function getLocalDeviceId(): string {
   return id;
 }
 
-function bloqueo(reason: 'device_mismatch' | 'offline_expired' | 'clock_back' | 'no_pass', wa: string): GuardResult {
+function bloqueo(reason: BlockReason, wa: string): GuardResult {
   return { ok: false, reason, adminWhatsapp: wa };
 }
 
@@ -64,42 +66,40 @@ function savePass(profile: Profile, wa: string, horas: number, offsetMs: number)
 
 export const offlineGuard = {
   /**
-   * Validación con conexión: dispositivo estricto contra Supabase y renovación del pase.
+   * Validación con conexión (carga completa): slot 1 PC + 1 Móvil (RPC `claim_device_slot`) y renovación del pase.
    * Se llama solo cuando la decisión de acceso es `allow`. El admin nunca se bloquea.
+   * Solo un `conflict`/`limit_reached` EXPLÍCITO del servidor bloquea; cualquier fallo de la comprobación
+   * (red, 401, 5xx, timeout, RPC inexistente) deja pasar y guarda el pase (INV-3, fail-open).
+   * `replace`: el usuario eligió reemplazar el equipo registrado de este tipo.
    */
-  async validateOnline(profile: Profile, settings: AppSettings | null, offsetMs: number): Promise<GuardResult> {
+  async validateOnline(profile: Profile, settings: AppSettings | null, offsetMs: number, replace = false): Promise<GuardResult> {
     const wa = settings?.admin_whatsapp ?? DEFAULT_WA;
     const horas = settings?.offline_max_hours ?? 8;
 
-    // Admin: ni se compara ni se registra device_id; el pase no tiene límite de 8 h.
+    // Admin: exento de slots; el pase no tiene límite de 8 h.
     if (profile.role === 'admin') {
       savePass(profile, wa, horas, offsetMs);
       return { ok: true };
     }
 
-    const local = getLocalDeviceId();
-    let remoto = profile.device_id;
-    if (remoto === null) {
-      // Primer dispositivo: parche de 2 columnas y solo si sigue sin vincular (el trigger SQL lo valida).
-      if (!supabase) return bloqueo('no_pass', wa);
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ device_id: local, device_label: navigator.userAgent.slice(0, 120) })
-        .eq('id', profile.id)
-        .is('device_id', null)
-        .select('id');
-      if (error || !data || data.length === 0) return bloqueo('device_mismatch', wa);
-      remoto = local;
-    }
-    if (remoto !== local) return bloqueo('device_mismatch', wa);
+    const env = readDeviceEnv();
+    const res = await deviceSlotService.claimSlot({
+      deviceId: getLocalDeviceId(),
+      type: classifyDevice(env),
+      label: coarseLabel(env),
+      replace,
+    });
+    const veredicto = decideSlotOutcome(res, true);
+    if (veredicto === 'conflict') return bloqueo('slot_conflict', wa);
+    if (veredicto === 'limit') return bloqueo('slot_limit', wa);
 
     savePass(profile, wa, horas, offsetMs);
     return { ok: true };
   },
 
-  /** Compara (solo lectura) el dispositivo remoto con el local. Falso si aún no hay dispositivo vinculado. */
-  deviceMismatch(remoto: string | null): boolean {
-    return remoto !== null && remoto !== getLocalDeviceId();
+  /** UUID anónimo de este equipo (el mismo que identifica su slot). */
+  localDeviceId(): string {
+    return getLocalDeviceId();
   },
 
   /** Latido en línea: renueva el pase con datos frescos. Nunca escribe en `profiles`. */

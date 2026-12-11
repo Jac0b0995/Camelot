@@ -44,10 +44,13 @@ describe('resolverPantalla', () => {
     ['paid vencido', con({ profile: perfil({ access_status: 'paid', membership_expires_at: PASADO }) }), 'expired'],
     ['allow sin guard → cargando', con({ guard: null }), 'cargando'],
     [
-      'guard bloqueado',
-      con({ guard: { ok: false, reason: 'device_mismatch', adminWhatsapp: '' } }),
+      'guard bloqueado (sin pase / conflicto de slot / límite de cambios)',
+      con({ guard: { ok: false, reason: 'no_pass', adminWhatsapp: '' } }),
       'bloqueo-dispositivo',
     ],
+    ['slot_conflict → pantalla de límite de dispositivos', con({ guard: { ok: false, reason: 'slot_conflict', adminWhatsapp: '' } }), 'bloqueo-dispositivo'],
+    ['slot_limit → pantalla de límite de dispositivos', con({ guard: { ok: false, reason: 'slot_limit', adminWhatsapp: '' } }), 'bloqueo-dispositivo'],
+    ['admin con guard de slot bloqueado entra igual (exento)', con({ profile: perfil({ role: 'admin' }), guard: { ok: false, reason: 'slot_conflict', adminWhatsapp: '' } }), 'app-admin'],
     ['paid vigente con guard ok', con({ profile: perfil({ access_status: 'paid', membership_expires_at: FUTURO }) }), 'app'],
     ['free con guard ok', base, 'app'],
   ])('%s', (_n, estado, esperado) => {

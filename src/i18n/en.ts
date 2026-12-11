@@ -248,6 +248,35 @@ export const en: Dict = {
       DOWNLOAD_FAILED: 'The download could not be started.',
     },
   },
+  // F4-01: "1 PC + 1 Mobile" device control.
+  devices: {
+    type: { desktop: 'PC', mobile: 'Mobile' },
+    label: { windows: 'Windows', macos: 'macOS', linux: 'Linux', ios: 'iOS', android: 'Android', other: 'Other system' },
+    limit: {
+      title: 'Device limit',
+      conflictBody:
+        'Your account already has a {type} registered. 1 PC and 1 mobile are allowed. If you replace it with this device, the previous one will lose access the next time it connects.',
+      limitBody:
+        'You have used the 2 device changes allowed in 30 days. Wait for the oldest one to expire or contact the administrator.',
+      note: 'Maximum 2 changes every 30 days.',
+      replace: 'Replace my {type} with this device',
+      replacing: 'Replacing…',
+      needOnline: 'You need an internet connection to change devices.',
+      retry: 'Retry',
+      signOut: 'Sign out',
+      contactAdmin: 'Message the administrator on WhatsApp',
+      contactMsg: 'Hi, my Camelot account ({email}) reached the device change limit.',
+    },
+    profile: {
+      title: 'Devices',
+      hint: '1 PC + 1 mobile. Maximum 2 changes every 30 days.',
+      slot: '{type} · {label}',
+      free: 'Free',
+      current: 'this device',
+      offline: 'Connect to the internet to see your devices.',
+      loading: 'Loading devices…',
+    },
+  },
   risk: { safe: 'Safe', medium: 'Medium', high: 'Risky' },
   rescue: [
     {

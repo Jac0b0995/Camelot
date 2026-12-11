@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import RenewalBanner from '../../components/RenewalBanner';
+import DeviceLimitScreen from '../devices/DeviceLimitScreen';
+import { isSlotBlock } from '../devices/deviceSlotPolicy';
 import { configProblema, supabaseConfigurado } from '../../services/supabase';
 import type { GuardResult, Profile } from '../../types';
 import AuthScreen from './AuthScreen';
@@ -76,7 +78,18 @@ export default function AuthGate({ children }: { children: Children }) {
     case 'bloqueo-dispositivo': {
       const g = auth.guard;
       if (!g || g.ok) return null; // inalcanzable: resolverPantalla ya lo garantiza
-      return <BlockedScreen reason={g.reason} adminWhatsapp={g.adminWhatsapp} email={email} onRetry={auth.refresh} />;
+      if (isSlotBlock(g.reason)) {
+        return (
+          <DeviceLimitScreen
+            reason={g.reason}
+            adminWhatsapp={g.adminWhatsapp}
+            email={email}
+            onReplace={auth.replaceDevice}
+            onRetry={auth.refresh}
+          />
+        );
+      }
+      return <BlockedScreen reason={g.reason} email={email} onRetry={auth.refresh} />;
     }
     default:
       return (

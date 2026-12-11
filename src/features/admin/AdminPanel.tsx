@@ -20,7 +20,8 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
   // Hora del servidor (estimada) fijada al abrir la confirmación de acreditar.
   const [baseCredito, setBaseCredito] = useState(nowMs);
   const cat = categoria(p, nowMs);
-  const acciones = accionesDisponibles(cat, p.device_id !== null);
+  // F4-01: los slots viven en `device_slots` (no visibles en la lista); «Liberar» se ofrece siempre a cuentas no-Admin.
+  const acciones = accionesDisponibles(cat, true);
   const dias = textoDias(p, nowMs);
   const conFecha = cat === 'paid' || cat === 'expired';
   return (
@@ -28,7 +29,7 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
       <div className="min-w-0">
         <p className="truncate font-semibold text-ink">{p.email}</p>
         <p className="text-xs text-ink-mute">
-          {p.device_id ? `📱 Dispositivo vinculado${p.device_label ? `: ${p.device_label}` : ''}` : 'Sin dispositivo vinculado'}
+          Dispositivos: 1 PC + 1 móvil
         </p>
       </div>
       <div className="flex flex-col gap-1 sm:items-end sm:text-right">
@@ -49,7 +50,7 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
                     Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, baseCredito)).toISOString())}</strong>
                   </>
                 ) : (
-                  <>Se desvinculará el equipo actual. Días, estado y acreditación no cambian.</>
+                  <>Se liberarán los slots de PC y móvil de esta cuenta. Días, estado y acreditación no cambian.</>
                 )}
               </p>
               <div className="flex gap-2">
@@ -91,7 +92,7 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
               )}
               {acciones.includes('reset') && (
                 <button disabled={ocupado} onClick={() => setConfirmando('reset')} className={`${BTN} bg-raised text-ink-body`}>
-                  Resetear dispositivo
+                  Liberar dispositivos
                 </button>
               )}
               {ocupado && <span className="self-center text-xs text-ink-mute">Guardando…</span>}
@@ -225,7 +226,7 @@ export default function AdminPanel({ nowMs, onWhatsappUpdated }: { nowMs: number
       setOcupadoId(null);
       return;
     }
-    const hecho = accion === 'reset' ? 'dispositivo desvinculado; la cuenta ya puede vincular un equipo nuevo' : accion === 'credit' ? 'acreditados +30 días' : accion === 'free' ? 'cuenta asignada a Free' : 'cuenta suspendida';
+    const hecho = accion === 'reset' ? 'dispositivos liberados; la cuenta ya puede registrar un PC y un móvil nuevos' : accion === 'credit' ? 'acreditados +30 días' : accion === 'free' ? 'cuenta asignada a Free' : 'cuenta suspendida';
     const ok = await cargar();
     setAviso({ ok: true, texto: `Listo (${p.email}): ${hecho}.${ok ? '' : ' No se pudo refrescar la lista; pulsa «Actualizar lista».'}` });
     setOcupadoId(null);

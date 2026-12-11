@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  checkDeviceSlotsSql,
+  checkStagingWorkflow,
   checkInv1,
   checkInv3,
   checkInv6,
@@ -141,6 +143,146 @@ describe('listarArchivos (trackeados + nuevos)', () => {
   it('un archivo nuevo en src/ con dato privado falla INV-1', () => {
     const [ruta] = listarArchivos('src/features/nuevo.ts', () => true)
     expect(checkInv1([{ ruta, texto: telFalso }])).toEqual([{ regla: 'INV-1', archivo: ruta }])
+  })
+})
+
+describe('F4-01: deviceSlotPolicy es modulo puro (rutas POSIX y Windows)', () => {
+  it('esModuloTeoria lo cubre; su test, el servicio y la UI quedan libres', () => {
+    expect(esModuloTeoria('src/features/devices/deviceSlotPolicy.ts')).toBe(true)
+    expect(esModuloTeoria('src\\features\\devices\\deviceSlotPolicy.ts')).toBe(true)
+    expect(esModuloTeoria('src/features/devices/deviceSlotPolicy.test.ts')).toBe(false)
+    expect(esModuloTeoria('src\\features\\devices\\deviceSlotPolicy.test.ts')).toBe(false)
+    expect(esModuloTeoria('src/features/devices/DeviceLimitScreen.tsx')).toBe(false)
+    expect(esModuloTeoria('src/services/deviceSlotService.ts')).toBe(false)
+  })
+  it('si importa services/, supabase o fetch falla INV-3 sin exponer texto', () => {
+    const ruta = 'src/features/devices/deviceSlotPolicy.ts'
+    for (const texto of [
+      "import { deviceSlotService } from '../../services/deviceSlotService'",
+      "import { c } from '@supabase/supabase-js'",
+      'await fetch(url)',
+    ]) {
+      expect(checkTheoryOfflineBoundary([{ ruta, texto }])).toEqual([{ regla: 'INV-3', archivo: ruta }])
+    }
+    expect(checkTheoryOfflineBoundary([{ ruta, texto: "import type { Profile } from '../../types'" }])).toEqual([])
+  })
+})
+
+const sqlOk = `
+CREATE TABLE IF NOT EXISTS public.device_slots (
+  user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  device_type TEXT NOT NULL CHECK (device_type IN ('desktop', 'mobile')),
+  device_id TEXT NOT NULL,
+  CONSTRAINT a UNIQUE (user_id, device_type),
+  CONSTRAINT b UNIQUE (user_id, device_id)
+);
+ALTER TABLE public.device_slots ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.device_slots FROM PUBLIC, anon, authenticated;
+GRANT SELECT, DELETE ON TABLE public.device_slots TO authenticated;
+CREATE POLICY "lee" ON public.device_slots FOR SELECT
+  TO authenticated
+  USING (auth.uid() = user_id);
+CREATE POLICY "admin" ON public.device_slots FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+CREATE OR REPLACE FUNCTION public.claim_device_slot(p TEXT, q TEXT, r TEXT, s BOOLEAN)
+RETURNS JSONB LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$ BEGIN PERFORM pg_advisory_xact_lock(hashtextextended(auth.uid()::text, 0)); RETURN '{}'; END; $$;
+REVOKE ALL ON FUNCTION public.claim_device_slot(TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.claim_device_slot(TEXT, TEXT, TEXT, BOOLEAN) TO authenticated;
+`
+const codigos = (r) => r.map((f) => f.detalle).sort()
+
+describe('DEVICE-SLOTS-SQL (migracion 003)', () => {
+  it('pasa con el esquema correcto', () => {
+    expect(checkDeviceSlotsSql(sqlOk)).toEqual([])
+  })
+  it('ignora menciones prohibidas dentro de comentarios SQL', () => {
+    expect(checkDeviceSlotsSql(`-- USING (true) TO anon service_role\n/* TO public */\n${sqlOk}`)).toEqual([])
+  })
+  it('rechaza RLS ausente, UNIQUE ausentes y cascada ausente', () => {
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('ENABLE ROW LEVEL SECURITY', 'DISABLE ROW LEVEL SECURITY')))).toEqual(['rls'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('UNIQUE (user_id, device_type)', 'UNIQUE (user_id)')))).toEqual(['unique-tipo'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('UNIQUE (user_id, device_id)', 'UNIQUE (device_id)')))).toEqual(['unique-device'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('ON DELETE CASCADE', '')))).toEqual(['cascade'])
+  })
+  it('rechaza politica abierta, acceso anon/public y service_role', () => {
+    expect(codigos(checkDeviceSlotsSql(sqlOk + '\nCREATE POLICY "x" ON public.t FOR SELECT USING (true);'))).toEqual(['politica-abierta'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk + '\nGRANT SELECT ON public.t TO anon;'))).toEqual(['grant-anon'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk + '\nGRANT ALL ON public.t TO authenticated, public;'))).toEqual(['grant-anon'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk + '\nSELECT 1 WHERE role = service_role;'))).toEqual(['service-role'])
+  })
+  it('rechaza politicas de escritura sobre device_slots (solo la RPC escribe)', () => {
+    for (const op of ['INSERT', 'UPDATE', 'ALL']) {
+      const r = checkDeviceSlotsSql(sqlOk + `\nCREATE POLICY "w" ON public.device_slots FOR ${op}\n TO authenticated\n USING (auth.uid() = user_id);`)
+      expect(codigos(r)).toEqual(['politica-escritura'])
+    }
+  })
+  it('exige RPC SECURITY DEFINER con search_path, bloqueo y REVOKE', () => {
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('SECURITY DEFINER SET search_path = public', '')))).toEqual(['rpc-definer'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('pg_advisory_xact_lock', 'pg_sleep')))).toEqual(['rpc-lock'])
+    expect(codigos(checkDeviceSlotsSql(sqlOk.replace('FROM PUBLIC, anon;\nGRANT EXECUTE', 'FROM PUBLIC;\nGRANT EXECUTE')))).toEqual(['rpc-revoke'])
+  })
+  it('archivo vacio (migracion ausente) falla y nunca imprime el texto', () => {
+    const r = checkDeviceSlotsSql('')
+    expect(r.length).toBeGreaterThan(5)
+    expect(r.every((f) => f.regla === 'DEVICE-SLOTS-SQL')).toBe(true)
+    expect(JSON.stringify(checkDeviceSlotsSql('TO anon secretoXYZ'))).not.toContain('secretoXYZ')
+  })
+  it('la ruta se informa tal cual (POSIX o Windows)', () => {
+    expect(checkDeviceSlotsSql('', 'supabase\\migrations\\003_device_slots.sql')[0].archivo).toBe('supabase\\migrations\\003_device_slots.sql')
+  })
+})
+
+const ymlOk = `
+concurrency:
+  group: deploy-staging
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: ci
+    environment: staging
+    steps:
+      - run: npx --yes wrangler@4 deploy --name camelot-pwa-staging --assets=./dist
+      - name: Smoke
+        env:
+          STAGING_SITE_URL: \${{ vars.STAGING_SITE_URL }}
+        run: |
+          if [ -z "\${STAGING_SITE_URL}" ]; then
+            echo "::error::falta"
+            exit 1
+          fi
+`
+
+describe('STAGING (deploy-staging.yml)', () => {
+  it('pasa con el workflow correcto', () => {
+    expect(checkStagingWorkflow(ymlOk)).toEqual([])
+  })
+  it('ignora menciones en comentarios', () => {
+    expect(checkStagingWorkflow(`# --name camelot-pwa  environment: production\n${ymlOk}`)).toEqual([])
+  })
+  it('rechaza desplegar como produccion (--name camelot-pwa sin -staging)', () => {
+    const r = checkStagingWorkflow(ymlOk.replace('camelot-pwa-staging', 'camelot-pwa'))
+    expect(codigos(r)).toEqual(['nombre-produccion', 'nombre-staging'])
+    expect(checkStagingWorkflow(ymlOk + '\n      - run: wrangler deploy --name camelot-pwa --assets=./dist')).toHaveLength(1)
+  })
+  it('rechaza environment production, grupo de produccion y wrangler.toml', () => {
+    expect(codigos(checkStagingWorkflow(ymlOk.replace('environment: staging', 'environment: production')))).toEqual(['environment-produccion', 'environment-staging'])
+    expect(codigos(checkStagingWorkflow(ymlOk.replace('deploy-staging', 'deploy-production')))).toEqual(['grupo-produccion'])
+    expect(codigos(checkStagingWorkflow(ymlOk + '\n      - run: cat wrangler.toml'))).toEqual(['wrangler-config'])
+  })
+  it('exige que el smoke test falle si STAGING_SITE_URL esta vacio', () => {
+    expect(codigos(checkStagingWorkflow(ymlOk.replace('exit 1', 'exit 0')))).toEqual(['smoke-falla-si-vacio'])
+    expect(codigos(checkStagingWorkflow(ymlOk.replaceAll('STAGING_SITE_URL', 'OTRA')))).toEqual(['smoke-falla-si-vacio', 'smoke-site-url'])
+  })
+  it('exige CI previo', () => {
+    expect(codigos(checkStagingWorkflow(ymlOk.replace('needs: ci', '')))).toEqual(['necesita-ci'])
+  })
+  it('archivo ausente falla y la ruta se informa tal cual', () => {
+    const r = checkStagingWorkflow('', '.github\\workflows\\deploy-staging.yml')
+    expect(r.length).toBe(5)
+    expect(r[0].archivo).toBe('.github\\workflows\\deploy-staging.yml')
   })
 })
 

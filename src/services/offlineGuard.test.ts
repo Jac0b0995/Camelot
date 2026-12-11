@@ -1,22 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Profile } from '../types';
 
-// Supabase simulado: cadena update().eq().is().select() → resultado configurable.
-const { resultado, llamadas, fakeSupabase } = vi.hoisted(() => {
-  const resultado: { value: { data: unknown; error: unknown } } = { value: { data: [{ id: 'x' }], error: null } };
-  const llamadas = { update: [] as unknown[], eq: [] as unknown[], is: [] as unknown[] };
-  const cadena = {
-    eq: (...a: unknown[]) => (llamadas.eq.push(a), cadena),
-    is: (...a: unknown[]) => (llamadas.is.push(a), cadena),
-    select: () => Promise.resolve(resultado.value),
-  };
-  const fakeSupabase = {
-    from: () => ({ update: (p: unknown) => (llamadas.update.push(p), cadena) }),
-  };
-  return { resultado, llamadas, fakeSupabase };
-});
+// Servicio de slots simulado: la RPC devuelve la respuesta configurada (null = fallo de red/401/5xx/timeout).
+const { claimSlot } = vi.hoisted(() => ({ claimSlot: vi.fn() }));
 
-vi.mock('./supabase', () => ({ supabase: fakeSupabase }));
+vi.mock('./deviceSlotService', () => ({ deviceSlotService: { claimSlot } }));
 
 import { offlineGuard } from './offlineGuard';
 
@@ -53,10 +41,8 @@ beforeEach(() => {
   vi.stubGlobal('navigator', { userAgent: 'vitest-agent' });
   vi.useFakeTimers();
   vi.setSystemTime(T0);
-  resultado.value = { data: [{ id: 'u1' }], error: null };
-  llamadas.update.length = 0;
-  llamadas.eq.length = 0;
-  llamadas.is.length = 0;
+  claimSlot.mockReset();
+  claimSlot.mockResolvedValue({ status: 'ok', remainingChanges: null });
 });
 
 afterEach(() => {
@@ -65,68 +51,82 @@ afterEach(() => {
 });
 
 describe('validateOnline', () => {
-  it('admin: guarda pase sin tocar Supabase ni device_id', async () => {
+  it('admin: guarda pase sin consultar slots ni crear device_id', async () => {
     const r = await offlineGuard.validateOnline(perfil({ role: 'admin' }), null, 0);
     expect(r).toEqual({ ok: true });
-    expect(llamadas.update).toHaveLength(0);
+    expect(claimSlot).not.toHaveBeenCalled();
     expect(store.has(DEVICE)).toBe(false);
     expect(leerPase().role).toBe('admin');
   });
 
-  it('primer dispositivo: vincula con .is("device_id", null) y guarda pase', async () => {
+  it('usuario: registra el slot con UUID local, tipo y etiqueta gruesa (sin User-Agent) y guarda pase', async () => {
+    claimSlot.mockResolvedValue({ status: 'registered', remainingChanges: 2 });
     const r = await offlineGuard.validateOnline(perfil(), { admin_whatsapp: '+570000000001', offline_max_hours: 8 }, 0);
     expect(r).toEqual({ ok: true });
-    expect(llamadas.update).toHaveLength(1);
-    expect(llamadas.is[0]).toEqual(['device_id', null]);
-    expect(llamadas.eq[0]).toEqual(['id', 'u1']);
-    const parche = llamadas.update[0] as Record<string, string>;
-    expect(Object.keys(parche).sort()).toEqual(['device_id', 'device_label']);
-    expect(parche.device_id).toBe(JSON.parse(store.get(DEVICE)!));
+    expect(claimSlot).toHaveBeenCalledTimes(1);
+    const arg = claimSlot.mock.calls[0][0];
+    expect(arg).toEqual({ deviceId: JSON.parse(store.get(DEVICE)!), type: 'desktop', label: 'other', replace: false });
+    expect(JSON.stringify(arg)).not.toContain('vitest-agent');
     expect(leerPase().adminWhatsapp).toBe('+570000000001');
   });
 
-  it('error de red/servidor al vincular → bloqueo device_mismatch y sin pase', async () => {
-    resultado.value = { data: null, error: { message: 'network' } };
-    const r = await offlineGuard.validateOnline(perfil(), null, 0);
-    expect(r).toMatchObject({ ok: false, reason: 'device_mismatch' });
-    expect(store.has(PASE)).toBe(false);
+  it('un móvil se registra como mobile', async () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_4 like Mac OS X) Mobile/15E148' });
+    await offlineGuard.validateOnline(perfil(), null, 0);
+    expect(claimSlot.mock.calls[0][0]).toMatchObject({ type: 'mobile', label: 'ios' });
   });
 
-  it('vinculación sin filas afectadas (otro equipo ganó) → device_mismatch', async () => {
-    resultado.value = { data: [], error: null };
-    const r = await offlineGuard.validateOnline(perfil(), null, 0);
-    expect(r).toMatchObject({ ok: false, reason: 'device_mismatch' });
-  });
-
-  it('device_id remoto distinto al local → device_mismatch', async () => {
+  it('conserva el device_id local entre llamadas (no re-registra equipos existentes)', async () => {
     store.set(DEVICE, JSON.stringify('local-1'));
-    const r = await offlineGuard.validateOnline(perfil({ device_id: 'otro' }), null, 0);
-    expect(r).toMatchObject({ ok: false, reason: 'device_mismatch' });
-    expect(llamadas.update).toHaveLength(0);
-    expect(store.has(PASE)).toBe(false);
+    await offlineGuard.validateOnline(perfil(), null, 0);
+    expect(claimSlot.mock.calls[0][0].deviceId).toBe('local-1');
+    expect(offlineGuard.localDeviceId()).toBe('local-1');
   });
 
-  it('device_id remoto igual al local → ok y guarda pase', async () => {
-    store.set(DEVICE, JSON.stringify('local-1'));
-    const r = await offlineGuard.validateOnline(perfil({ device_id: 'local-1' }), null, 0);
+  it('replace=true se propaga a la RPC', async () => {
+    claimSlot.mockResolvedValue({ status: 'replaced', remainingChanges: 1 });
+    const r = await offlineGuard.validateOnline(perfil(), null, 0, true);
     expect(r).toEqual({ ok: true });
-    expect(llamadas.update).toHaveLength(0);
+    expect(claimSlot.mock.calls[0][0].replace).toBe(true);
+  });
+
+  it('conflict explícito del servidor → slot_conflict y NO guarda pase', async () => {
+    claimSlot.mockResolvedValue({ status: 'conflict', remainingChanges: 2 });
+    const r = await offlineGuard.validateOnline(perfil(), null, 0);
+    expect(r).toMatchObject({ ok: false, reason: 'slot_conflict' });
+    expect(store.has(PASE)).toBe(false);
+  });
+
+  it('limit_reached explícito → slot_limit', async () => {
+    claimSlot.mockResolvedValue({ status: 'limit_reached', remainingChanges: 0 });
+    const r = await offlineGuard.validateOnline(perfil(), null, 0, true);
+    expect(r).toMatchObject({ ok: false, reason: 'slot_limit' });
+  });
+
+  it('INV-3 fail-open: fallo de la RPC (null) → ok y guarda pase', async () => {
+    claimSlot.mockResolvedValue(null);
+    const r = await offlineGuard.validateOnline(perfil(), null, 0);
+    expect(r).toEqual({ ok: true });
     expect(leerPase().userId).toBe('u1');
   });
 
-  it('sin settings usa 8 h por defecto', async () => {
-    store.set(DEVICE, JSON.stringify('local-1'));
-    await offlineGuard.validateOnline(perfil({ device_id: 'local-1' }), null, 0);
-    expect(leerPase().expiresAt).toBe(T0 + 8 * HORA);
-  });
-});
+  it.each(['not_approved', 'invalid_device_type', 'invalid_label', 'unauthenticated'] as const)(
+    'INV-3 fail-open: estado %s no bloquea',
+    async (status) => {
+      claimSlot.mockResolvedValue({ status, remainingChanges: null });
+      expect(await offlineGuard.validateOnline(perfil(), null, 0)).toEqual({ ok: true });
+    },
+  );
 
-describe('deviceMismatch', () => {
-  it('null → false; igual → false; distinto → true', () => {
+  it('ya no usa profiles.device_id (legado): un valor remoto distinto no bloquea', async () => {
     store.set(DEVICE, JSON.stringify('local-1'));
-    expect(offlineGuard.deviceMismatch(null)).toBe(false);
-    expect(offlineGuard.deviceMismatch('local-1')).toBe(false);
-    expect(offlineGuard.deviceMismatch('otro')).toBe(true);
+    const r = await offlineGuard.validateOnline(perfil({ device_id: 'otro' }), null, 0);
+    expect(r).toEqual({ ok: true });
+  });
+
+  it('sin settings usa 8 h por defecto', async () => {
+    await offlineGuard.validateOnline(perfil(), null, 0);
+    expect(leerPase().expiresAt).toBe(T0 + 8 * HORA);
   });
 });
 
@@ -135,6 +135,14 @@ describe('validateOffline', () => {
     store.set(DEVICE, JSON.stringify('local-1'));
     await offlineGuard.validateOnline(perfil({ device_id: 'local-1', ...p }), null, 0);
   }
+
+  it('INV-3: offline nunca consulta slots ni bloquea por ellos', async () => {
+    await pase();
+    claimSlot.mockClear();
+    vi.setSystemTime(T0 + HORA);
+    expect(offlineGuard.validateOffline('u1')).toEqual({ ok: true });
+    expect(claimSlot).not.toHaveBeenCalled();
+  });
 
   it('free dentro de 8 h → ok', async () => {
     await pase();
@@ -196,7 +204,7 @@ describe('validateOffline', () => {
 describe('touch y clearPass', () => {
   it('touch avanza lastSeenAt solo hacia adelante', async () => {
     store.set(DEVICE, JSON.stringify('local-1'));
-    await offlineGuard.validateOnline(perfil({ device_id: 'local-1' }), null, 0);
+    await offlineGuard.validateOnline(perfil(), null, 0);
     vi.setSystemTime(T0 + HORA);
     offlineGuard.touch();
     expect(leerPase().lastSeenAt).toBe(T0 + HORA);

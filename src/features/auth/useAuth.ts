@@ -21,6 +21,8 @@ export interface AuthState {
   nowMs: number;
   refresh: () => void;
   endRecovery: () => void;
+  /** Reemplaza el equipo registrado de este tipo (PC/Móvil) por este; resuelve el guard resultante. */
+  replaceDevice: () => Promise<void>;
 }
 
 export function useAuth(): AuthState {
@@ -86,7 +88,7 @@ export function useAuth(): AuthState {
     };
   }, []);
 
-  // Carga completa: el único camino que puede vincular dispositivo.
+  // Carga completa: el único camino que verifica/registra el slot de este equipo.
   useEffect(() => {
     if (!userId) return;
     let vivo = true;
@@ -168,19 +170,12 @@ export function useAuth(): AuthState {
       setOffsetMs(offset);
       setNowMs(ahora);
       const guardOk = guardRef.current?.ok === true;
-      const accion = decidirLatido({
-        permitiaAntes,
-        decision,
-        guardOk,
-        mismatch: decision === 'allow' && guardOk && offlineGuard.deviceMismatch(r.profile.device_id),
-      });
+      const accion = decidirLatido({ permitiaAntes, decision, guardOk });
       if (accion === 'limpiar') {
         offlineGuard.clearPass();
         setGuard(null);
       } else if (accion === 'revincular') {
-        setTick((t) => t + 1); // flujo completo: único que puede vincular dispositivo
-      } else if (accion === 'mismatch') {
-        setGuard({ ok: false, reason: 'device_mismatch', adminWhatsapp: waRef.current });
+        setTick((t) => t + 1); // flujo completo: único que verifica/registra el slot del equipo
       } else if (accion === 'renovar') {
         offlineGuard.renewPass(r.profile, offset);
       }
@@ -211,6 +206,15 @@ export function useAuth(): AuthState {
   const refresh = useCallback(() => setTick((t) => t + 1), []);
   const endRecovery = useCallback(() => setRecovery(false), []);
 
+  // El usuario eligió reemplazar el equipo registrado de este tipo (solo con conexión; cuenta como cambio).
+  const replaceDevice = useCallback(async () => {
+    const p = profileRef.current;
+    if (!p || !navigator.onLine) return;
+    const settings = await authService.getSettings();
+    const g = await offlineGuard.validateOnline(p, settings, offsetRef.current, true);
+    setGuard(g);
+  }, []);
+
   return {
     loading,
     signedIn: haySesion,
@@ -221,5 +225,6 @@ export function useAuth(): AuthState {
     nowMs,
     refresh,
     endRecovery,
+    replaceDevice,
   };
 }

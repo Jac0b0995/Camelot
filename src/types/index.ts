@@ -63,6 +63,7 @@ export interface AppSettings {
   offline_max_hours: number;
 }
 
-export type BlockReason = 'device_mismatch' | 'offline_expired' | 'clock_back' | 'no_pass';
+/** `slot_conflict` / `slot_limit`: veredicto explícito del servidor sobre 1 PC + 1 Móvil (F4-01). */
+export type BlockReason = 'slot_conflict' | 'slot_limit' | 'offline_expired' | 'clock_back' | 'no_pass';
 
 export type GuardResult = { ok: true } | { ok: false; reason: BlockReason; adminWhatsapp: string };

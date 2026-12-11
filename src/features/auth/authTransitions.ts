@@ -7,19 +7,20 @@ export function perfilVacio(id: string): Profile {
   return { id, email: '', role: 'user', access_status: 'free', device_id: null, membership_expires_at: null };
 }
 
-export type AccionLatido = 'limpiar' | 'revincular' | 'mismatch' | 'renovar' | 'nada';
+export type AccionLatido = 'limpiar' | 'revincular' | 'renovar' | 'nada';
 
-/** Qué hacer tras leer el perfil en el latido de 60 s. Pura. */
+/**
+ * Qué hacer tras leer el perfil en el latido de 60 s. Pura.
+ * F4-01 (D2): el latido NUNCA expulsa por cambio de slot; los slots solo se verifican en carga completa online.
+ */
 export function decidirLatido(a: {
   permitiaAntes: boolean;
   decision: AccessDecision;
   guardOk: boolean;
-  mismatch: boolean;
 }): AccionLatido {
   if (a.permitiaAntes && a.decision !== 'allow') return 'limpiar';
   if (!a.permitiaAntes && a.decision === 'allow') return 'revincular';
   if (a.decision !== 'allow' || !a.guardOk) return 'nada';
-  if (a.mismatch) return 'mismatch';
   return 'renovar';
 }
 
