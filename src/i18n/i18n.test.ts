@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KEYS_24 } from '../data/keys24';
 import { MIX_MOVES } from '../data/moves';
+import { ERR_CODES, NOTICE_CODES, WARN_CODES, errorKey, messageKey, warningKey } from '../features/crate/crateMessages';
 import { en } from './en';
 import { es } from './es';
 import { DICTS, fmt, otherLang, resolveLang } from './i18n';
@@ -68,7 +69,7 @@ describe('paridad ES/EN', () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
     const a = paths(es).length;
     expect(a).toBe(paths(en).length);
-    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria']) {
+    for (const key of ['common.version', 'card.aria', 'card.enharmonic', 'card.goTo', 'card.movesAria', 'cabina.anchorAria', 'crate.confirmReplaceBody', 'crate.confirmClearBody', 'crate.count', 'crate.showing', 'crate.more', 'crate.trackAria', 'crate.warnItem']) {
       const get = (d: object) => key.split('.').reduce<unknown>((x, p) => (x as Record<string, unknown>)[p], d) as string;
       expect(ph(get(en))).toBe(ph(get(es)));
     }
@@ -79,6 +80,25 @@ describe('calibración direccional de mood (CHARTER: sin etiquetas rígidas)', (
   it('ningún mood usa triste/feliz/sad/happy', () => {
     for (const d of [es, en]) {
       for (const m of Object.values(d.mood)) expect(m).not.toMatch(/triste|feliz|\bsad\b|\bhappy\b/i);
+    }
+  });
+});
+
+describe('claves de crateMessages en el diccionario', () => {
+  const get = (d: object, key: string) => key.split('.').reduce<unknown>((x, part) => (x as Record<string, unknown> | undefined)?.[part], d);
+  it('cada clave existe en es y en con texto no vacío', () => {
+    const keys = [
+      ...ERR_CODES.map(errorKey),
+      ...WARN_CODES.map((c) => warningKey(c) as string),
+      ...NOTICE_CODES.map(messageKey),
+    ];
+    expect(keys.length).toBeGreaterThan(0);
+    for (const d of [es, en]) {
+      for (const k of keys) {
+        const v = get(d, k);
+        expect(typeof v, k).toBe('string');
+        expect((v as string).trim().length, k).toBeGreaterThan(0);
+      }
     }
   });
 });

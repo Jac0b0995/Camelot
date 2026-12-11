@@ -29,6 +29,7 @@ const AdminPanel = lazy(() => import('./features/admin/AdminPanel'))
 const ProfileView = lazy(() => import('./features/profile/ProfileView'))
 const ProgressionsView = lazy(() => import('./features/progressions/ProgressionsView'))
 const TheoryView = lazy(() => import('./features/theory/TheoryView'))
+const CrateView = lazy(() => import('./features/crate/CrateView'))
 
 function VistaFallback() {
   const { t } = useT()
@@ -58,7 +59,7 @@ function loadTheme(): Theme {
 
 function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
   const { t } = useT()
-  const [view, setView] = useState<'wheel' | 'progressions' | 'theory' | 'profile' | 'admin'>('wheel')
+  const [view, setView] = useState<'wheel' | 'progressions' | 'theory' | 'crate' | 'profile' | 'admin'>('wheel')
   const [progCtx, setProgCtx] = useState<ProgCtx | null>(() =>
     parseContext(storageService.get<unknown>(PROG_CTX_KEY)),
   )
@@ -70,11 +71,14 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
     'wheel',
     'progressions',
     'theory',
+    'crate',
     ...(profile ? (['profile'] as const) : []),
     ...(isAdmin ? (['admin'] as const) : []),
   ] as const
   const [active, setActive] = useState<KeyId>('8B')
   const [mode, setMode] = useState<NotationMode>(loadMode)
+  // undefined = la Mesa Crate aún no informó; null = sin librería guardada.
+  const [lastImportMs, setLastImportMs] = useState<number | null | undefined>(undefined)
 
   const [theme, setTheme] = useState<Theme>(loadTheme)
 
@@ -133,7 +137,7 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
         <LangToggle />
         {!cabina && <ThemeToggle theme={theme} onToggle={toggleTheme} />}
       </div>
-      <IosInstallBanner cabina={cabina} />
+      <IosInstallBanner cabina={cabina} lastImportMs={lastImportMs} />
       <nav className="flex w-full max-w-3xl gap-1.5 overflow-x-auto sm:gap-2" aria-label={t.nav.aria}>
         {vistas.map((v) => (
           <button
@@ -156,6 +160,8 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
           <ProgressionsView mode={mode} onOpenStep={openStep} />
         ) : view === 'theory' ? (
           <TheoryView keyId={active} mode={mode} onSelectKey={setActive} />
+        ) : view === 'crate' ? (
+          <CrateView active={active} onSelect={setActive} mode={mode} cabina={cabina} onLibraryChange={setLastImportMs} />
         ) : (
           <>
             {progCtx && (

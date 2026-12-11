@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
+import { ERR_CODES, errorKey } from '../features/crate/crateMessages'
 import { SNAPSHOT_MAX_INPUT_BYTES } from '../features/library/libraryParser'
 import {
   buildSnapshotFilename,
   downloadSnapshot,
+  type FileReadErrorCode,
   readLocalFileText,
   readSnapshotFileText,
 } from './libraryFile'
@@ -94,5 +96,20 @@ describe('downloadSnapshot', () => {
   it('en Node (sin document) devuelve false sin lanzar', () => {
     expect(downloadSnapshot('{}')).toBe(false)
     expect(downloadSnapshot('{}', 'a.camelot.json')).toBe(false)
+  })
+})
+
+describe('paridad FileReadErrorCode ↔ crateMessages', () => {
+  const ALL = {
+    NO_FILE: true,
+    FILE_TOO_LARGE: true,
+    FILE_EMPTY: true,
+    READ_ERROR: true,
+  } satisfies Record<FileReadErrorCode, true>
+  it('cada código de lectura tiene clave crate.err.*', () => {
+    for (const c of Object.keys(ALL)) {
+      expect(ERR_CODES).toContain(c)
+      expect(errorKey(c)).toBe(`crate.err.${c}`)
+    }
   })
 })
