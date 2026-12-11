@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authService } from '../../services/authService';
 import { normalizarWhatsapp, whatsappUtilizable } from '../../services/whatsapp';
 import type { Profile } from '../../types';
-import { ETIQUETA, FILTROS, accionesDisponibles, categoria, filtrarYOrdenar, formatoFecha, textoDias, vencimientoTrasAcreditar, type Accion, type Categoria, type Filtro } from './adminList';
+import { ETIQUETA, FILTROS, accionesDisponibles, categoria, filtrarYOrdenar, formatoFecha, requiereConfirmarFree, textoDias, vencimientoTrasAcreditar, type Accion, type Categoria, type Filtro } from './adminList';
 
 const COLOR: Record<Categoria, string> = {
   admin: 'bg-accent text-accent-ink',
@@ -16,7 +16,7 @@ const COLOR: Record<Categoria, string> = {
 const BTN = 'rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50';
 
 function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: number; ocupado: boolean; onAccion: (a: Accion) => void; horaActual: () => number }) {
-  const [confirmando, setConfirmando] = useState<'credit' | 'reset' | null>(null);
+  const [confirmando, setConfirmando] = useState<'credit' | 'reset' | 'free' | null>(null);
   // Hora del servidor (estimada) fijada al abrir la confirmación de acreditar.
   const [baseCredito, setBaseCredito] = useState(nowMs);
   const cat = categoria(p, nowMs);
@@ -49,6 +49,8 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
                   <>
                     Nuevo vencimiento: <strong>{formatoFecha(new Date(vencimientoTrasAcreditar(p, baseCredito)).toISOString())}</strong>
                   </>
+                ) : confirmando === 'free' ? (
+                  <>La cuenta pasará a Free y se borrará su vencimiento (no se puede recuperar). Dispositivos y acreditación histórica no cambian.</>
                 ) : (
                   <>Se liberarán los slots de PC y móvil de esta cuenta. Días, estado y acreditación no cambian.</>
                 )}
@@ -59,9 +61,9 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
                   onClick={() => {
                     const a = confirmando;
                     setConfirmando(null);
-                    onAccion(a === 'reset' ? 'reset' : 'credit');
+                    onAccion(a);
                   }}
-                  className={`${BTN} flex-1 ${confirmando === 'reset' ? 'bg-red-600' : 'bg-emerald-600'} text-white`}
+                  className={`${BTN} flex-1 ${confirmando === 'reset' || confirmando === 'free' ? 'bg-red-600' : 'bg-emerald-600'} text-white`}
                 >
                   Confirmar
                 </button>
@@ -73,8 +75,12 @@ function Fila({ p, nowMs, ocupado, onAccion, horaActual }: { p: Profile; nowMs: 
           ) : (
             <div className="flex flex-wrap gap-2">
               {acciones.includes('free') && (
-                <button disabled={ocupado} onClick={() => onAccion('free')} className={`${BTN} bg-raised text-ink-body`}>
-                  Asignar Free
+                <button
+                  disabled={ocupado}
+                  onClick={() => (requiereConfirmarFree(cat) ? setConfirmando('free') : onAccion('free'))}
+                  className={`${BTN} bg-raised text-ink-body`}
+                >
+                  {requiereConfirmarFree(cat) ? 'Bajar a Free' : 'Asignar Free'}
                 </button>
               )}
               {acciones.includes('credit') && (

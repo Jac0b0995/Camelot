@@ -3,7 +3,7 @@
 -- =====================================================================
 -- QUÉ HACE: intenta leer/escribir las tablas de errores y auditoría con sesiones anon / free / admin,
 --   comprueba el límite silencioso de reportes, el saneado (sin PII) y que cada RPC admin deje su fila
---   en admin_actions. 37 casos (A01-A37) con controles positivos (CONTROL +) que DEBEN salir permitidos.
+--   en admin_actions. 38 casos (A01-A38) con controles positivos (CONTROL +) que DEBEN salir permitidos.
 -- ES SEGURO: todo dentro de BEGIN; ... ROLLBACK;. Usuarios sintéticos @invalid.test y objetos zz_aa_*
 --   que desaparecen con el ROLLBACK.
 -- CÓMO EJECUTARLO: Supabase > SQL Editor > pega el archivo COMPLETO > Run una vez.
@@ -166,6 +166,7 @@ SELECT public.zz_aa_caso('A34', $q$anon: admin_reset_devices$q$, $q$RECHAZADO$q$
 SELECT public.zz_aa_caso('A35', $q$BD: RLS activa en client_errors y admin_actions$q$, $q$FILAS: 2$q$, NULL, NULL, 'select', $q$SELECT 1 FROM pg_class WHERE oid IN ('public.client_errors'::regclass,'public.admin_actions'::regclass) AND relrowsecurity$q$, NULL, NULL);
 SELECT public.zz_aa_caso('A36', $q$BD: las 5 RPC son SECURITY DEFINER con search_path=public$q$, $q$FILAS: 5$q$, NULL, NULL, 'select', $q$SELECT 1 FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('log_client_error','admin_credit_30_days','admin_set_access','admin_reset_devices','admin_set_whatsapp') AND prosecdef AND proconfig::text LIKE '%search_path=public%'$q$, NULL, NULL);
 SELECT public.zz_aa_caso('A37', $q$BD: anon solo ejecuta log_client_error; authenticated ejecuta las admin$q$, $q$FILAS: 1$q$, NULL, NULL, 'select', $q$SELECT 1 WHERE has_function_privilege('anon','public.log_client_error(text,text,text,text,text,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.admin_credit_30_days(uuid)','EXECUTE') AND NOT has_function_privilege('anon','public.admin_set_access(uuid,text)','EXECUTE') AND NOT has_function_privilege('anon','public.admin_reset_devices(uuid)','EXECUTE') AND NOT has_function_privilege('anon','public.admin_set_whatsapp(text)','EXECUTE') AND has_function_privilege('authenticated','public.admin_credit_30_days(uuid)','EXECUTE') AND has_function_privilege('authenticated','public.admin_set_access(uuid,text)','EXECUTE') AND has_function_privilege('authenticated','public.admin_reset_devices(uuid)','EXECUTE') AND has_function_privilege('authenticated','public.admin_set_whatsapp(text)','EXECUTE')$q$, NULL, NULL);
+SELECT public.zz_aa_caso('A38', $q$CONTROL +: admin baja paid -> free; borra vencimiento y queda auditado$q$, $q$PERMITIDO (1 fila(s)) | status=free exp=NULL n=1 d=free$q$, $q$00000000-0000-0000-0000-0000000000a1$q$, $q$authenticated$q$, 'intento', $q$SELECT public.admin_set_access('00000000-0000-0000-0000-0000000000b2','free')$q$, NULL, $q$SELECT format('status=%s exp=%s n=%s d=%s', (SELECT access_status FROM public.profiles WHERE id='00000000-0000-0000-0000-0000000000b2'), (SELECT COALESCE(membership_expires_at::text,'NULL') FROM public.profiles WHERE id='00000000-0000-0000-0000-0000000000b2'), count(*), max(details->>'status')) FROM public.admin_actions WHERE action='set_access' AND target_id='00000000-0000-0000-0000-0000000000b2'$q$);
 
 -- =====================================================================
 -- REPORTE
@@ -180,9 +181,9 @@ SELECT caso, intento, esperado, resultado, veredicto FROM (
   SELECT 0 AS orden, caso, intento, esperado, resultado, CASE WHEN ok THEN 'OK' ELSE 'FALLA' END AS veredicto
     FROM public.zz_aa_resultados
   UNION ALL
-  SELECT 1, 'RESUMEN', 'Casos evaluados: ' || count(*) || ' de 37', '', '',
-         CASE WHEN count(*) = 37 AND bool_and(COALESCE(ok, FALSE)) THEN 'TODOS_OK'
-              WHEN count(*) < 37 THEN 'INCOMPLETO (' || count(*) || ' de 37)'
+  SELECT 1, 'RESUMEN', 'Casos evaluados: ' || count(*) || ' de 38', '', '',
+         CASE WHEN count(*) = 38 AND bool_and(COALESCE(ok, FALSE)) THEN 'TODOS_OK'
+              WHEN count(*) < 38 THEN 'INCOMPLETO (' || count(*) || ' de 38)'
               ELSE 'FALLAN ' || count(*) FILTER (WHERE NOT COALESCE(ok, FALSE)) END
     FROM public.zz_aa_resultados
 ) x

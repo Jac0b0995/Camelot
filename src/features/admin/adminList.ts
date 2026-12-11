@@ -85,6 +85,11 @@ export function accionesDisponibles(cat: Categoria, tieneDispositivo = false): A
   return tieneDispositivo ? [...acciones, 'reset'] : acciones;
 }
 
+/** Bajar a Free borra el vencimiento (irrecuperable): paid/expired exigen confirmación. */
+export function requiereConfirmarFree(cat: Categoria): boolean {
+  return cat === 'paid' || cat === 'expired';
+}
+
 const MS_30_DIAS = 30 * 24 * 60 * 60 * 1000;
 
 /** Nuevo vencimiento (ms) tras acreditar: mismo cálculo que la RPC `admin_credit_30_days`. */
