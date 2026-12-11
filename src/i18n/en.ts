@@ -47,6 +47,13 @@ export const en: Dict = {
     unsupported: '– Keep-awake not available',
     error: '⚠ Could not keep the screen awake',
   },
+  iosInstall: {
+    regionAria: 'Install recommendation for iPhone and iPad',
+    title: 'Install Camelot to keep your library safe',
+    body: "Safari deletes data from sites you don't open for 7 days. Tap Share → Add to Home Screen and your library stays safe.",
+    dismiss: 'Dismiss',
+    dismissAria: 'Dismiss install notice',
+  },
   risk: { safe: 'Safe', medium: 'Medium', high: 'Risky' },
   rescue: [
     {

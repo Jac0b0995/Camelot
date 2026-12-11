@@ -8,6 +8,7 @@ import CabinaView from './features/cabina/CabinaView'
 import ModeToggle from './features/mode/ModeToggle'
 import { APP_MODE_KEY, parseAppMode, themeClasses, type AppMode } from './features/mode/appMode'
 import { useWakeLock } from './features/mode/useWakeLock'
+import IosInstallBanner from './features/pwa/IosInstallBanner'
 import LangToggle from './components/header/LangToggle'
 import LangProvider from './i18n/LangProvider'
 import { useT } from './i18n/langContext'
@@ -132,6 +133,7 @@ function Main({ isAdmin, nowMs, profile, guard, adminWhatsapp }: GateContext) {
         <LangToggle />
         {!cabina && <ThemeToggle theme={theme} onToggle={toggleTheme} />}
       </div>
+      <IosInstallBanner cabina={cabina} />
       <nav className="flex w-full max-w-3xl gap-1.5 overflow-x-auto sm:gap-2" aria-label={t.nav.aria}>
         {vistas.map((v) => (
           <button

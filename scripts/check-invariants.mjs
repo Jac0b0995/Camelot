@@ -60,6 +60,7 @@ export function esModuloTeoria(ruta) {
       'src/features/theory/harmonyEngine.ts',
       'src/features/theory/theoryViewModel.ts',
       'src/features/cabina/cabinaViewModel.ts',
+      'src/features/pwa/iosInstall.ts',
     ].includes(r)
   )
 }

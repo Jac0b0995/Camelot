@@ -52,6 +52,13 @@ export const es = {
     unsupported: '– Pantalla encendida: no disponible',
     error: '⚠ No se pudo mantener la pantalla encendida',
   },
+  iosInstall: {
+    regionAria: 'Recomendación de instalación en iPhone y iPad',
+    title: 'Instala Camelot para no perder tu librería',
+    body: 'Safari borra los datos de sitios que no abres en 7 días. Toca Compartir → Añadir a pantalla de inicio y tu librería quedará a salvo.',
+    dismiss: 'Descartar',
+    dismissAria: 'Descartar aviso de instalación',
+  },
   risk: { safe: 'Seguro', medium: 'Medio', high: 'Arriesgado' },
   rescue: RESCATE_3S.map(({ titulo, accion }) => ({ titulo, accion })),
   moves: Object.fromEntries(
