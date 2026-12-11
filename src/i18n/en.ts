@@ -282,6 +282,39 @@ export const en: Dict = {
       loading: 'Loading devices…',
     },
   },
+  update: { available: 'New version available', apply: 'Update' },
+  auth: {
+    common: { retry: 'Retry', signOut: 'Sign out' },
+    blocked: {
+      title: 'Connection required',
+      offline_expired: 'Your offline access has expired. Connect to the internet to continue.',
+      clock_back: 'We detected a clock change on your device. Connect to the internet to continue.',
+      no_pass: 'You need an internet connection to validate your access.',
+    },
+    pending: {
+      title: 'Pending activation',
+      body: 'Your account has been created. The administrator must activate it before you can use Camelot.',
+      check: "I've been activated, check again",
+    },
+    reset: {
+      title: 'New password',
+      placeholder: 'New password',
+      save: 'Save password',
+      saving: 'Saving…',
+      genericError: 'The operation could not be completed. Please try again.',
+    },
+    membership: {
+      expiredTitle: 'Subscription expired',
+      suspendedTitle: 'Account suspended',
+      expiredBody: 'Your membership has expired. Contact the administrator to renew it.',
+      suspendedBody: 'Your access is suspended. Contact the administrator.',
+      whatsapp: 'Message the administrator on WhatsApp',
+      offlineContact: "Connect to the internet to see the administrator's contact.",
+      renewed: "I've been renewed, check again",
+      waExpired: 'Hi, my Camelot subscription ({email}) has expired. I would like to renew it.',
+      waSuspended: 'Hi, my Camelot account ({email}) is suspended. I need help.',
+    },
+  },
   risk: { safe: 'Safe', medium: 'Medium', high: 'Risky' },
   rescue: [
     {

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import RenewalBanner from '../../components/RenewalBanner';
 import DeviceLimitScreen from '../devices/DeviceLimitScreen';
 import { isSlotBlock } from '../devices/deviceSlotPolicy';
+import { useT } from '../../i18n/langContext';
 import { configProblema, supabaseConfigurado } from '../../services/supabase';
 import type { GuardResult, Profile } from '../../types';
 import AuthScreen from './AuthScreen';
@@ -25,6 +26,7 @@ export interface GateContext {
 type Children = ReactNode | ((ctx: GateContext) => ReactNode);
 
 export default function AuthGate({ children }: { children: Children }) {
+  const { t } = useT();
   const auth = useAuth();
   const render = (isAdmin: boolean) =>
     typeof children === 'function'
@@ -57,7 +59,7 @@ export default function AuthGate({ children }: { children: Children }) {
     case 'abierta':
       return <>{render(false)}</>;
     case 'cargando':
-      return <main className="flex min-h-screen items-center justify-center bg-app text-ink-mute">Cargando…</main>;
+      return <main className="flex min-h-screen items-center justify-center bg-app text-ink-mute">{t.common.loading}</main>;
     case 'reset':
       return <ResetPasswordScreen onDone={auth.endRecovery} />;
     // El Admin entra siempre: sin banner, sin pantallas de bloqueo.

@@ -1,3 +1,4 @@
+import { useT } from '../../i18n/langContext';
 import { authService } from '../../services/authService';
 import type { BlockReason } from '../../types';
 
@@ -9,23 +10,24 @@ interface Props {
 }
 
 export default function BlockedScreen({ reason, email, onRetry }: Props) {
+  const { t } = useT();
   const mensaje: Record<Props['reason'], string> = {
-    offline_expired: 'Tu acceso sin conexión venció. Conéctate a internet para continuar.',
-    clock_back: 'Detectamos un cambio de hora en tu dispositivo. Conéctate a internet para continuar.',
-    no_pass: 'Necesitas conexión a internet para validar tu acceso.',
+    offline_expired: t.auth.blocked.offline_expired,
+    clock_back: t.auth.blocked.clock_back,
+    no_pass: t.auth.blocked.no_pass,
   };
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-app p-4">
       <div className="flex w-full max-w-sm flex-col gap-3 rounded-2xl bg-surface p-6 text-center">
-        <h1 className="text-xl font-bold text-ink">Conexión requerida</h1>
+        <h1 className="text-xl font-bold text-ink">{t.auth.blocked.title}</h1>
         <p className="text-sm text-ink-body">{mensaje[reason]}</p>
         {email && <p className="text-sm text-ink-mute">{email}</p>}
         <button type="button" onClick={onRetry} className="rounded-xl bg-accent px-4 py-3 font-semibold text-accent-ink">
-          Reintentar
+          {t.auth.common.retry}
         </button>
         <button type="button" onClick={() => authService.signOut()} className="text-sm text-accent-text underline">
-          Cerrar sesión
+          {t.auth.common.signOut}
         </button>
       </div>
     </main>

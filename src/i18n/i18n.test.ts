@@ -49,15 +49,32 @@ function paths(o: unknown, prefix = ''): string[] {
 
 describe('paridad ES/EN', () => {
   it('misma estructura exacta (claves y longitudes de listas)', () => {
-    expect(paths(en).sort()).toEqual(paths(es).sort());
+    const pe = new Set(paths(es));
+    const pn = new Set(paths(en));
+    const soloEs = [...pe].filter((p) => !pn.has(p)).sort();
+    const soloEn = [...pn].filter((p) => !pe.has(p)).sort();
+    expect({ 'solo-en-es': soloEs, 'solo-en-en': soloEn }).toEqual({ 'solo-en-es': [], 'solo-en-en': [] });
   });
-  it('ninguna cadena vacía', () => {
-    for (const d of Object.values(DICTS)) {
-      const walk = (o: unknown): void => {
-        if (typeof o === 'string') expect(o.trim().length).toBeGreaterThan(0);
-        else if (o && typeof o === 'object') Object.values(o).forEach(walk);
+  it('ninguna cadena vacía (reporta la ruta exacta)', () => {
+    for (const [lang, d] of Object.entries(DICTS)) {
+      const walk = (o: unknown, path: string): void => {
+        if (typeof o === 'string') expect(o.trim().length, `${lang}:${path}`).toBeGreaterThan(0);
+        else if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => walk(v, path ? `${path}.${k}` : k));
       };
-      walk(d);
+      walk(d, '');
+    }
+  });
+  it('todo string con {param} tiene los mismos marcadores en es y en', () => {
+    const leaves = (o: unknown, path = ''): [string, string][] => {
+      if (typeof o === 'string') return [[path, o]];
+      if (o && typeof o === 'object') return Object.entries(o).flatMap(([k, v]) => leaves(v, path ? `${path}.${k}` : k));
+      return [];
+    };
+    const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
+    const enMap = new Map(leaves(en));
+    for (const [p, v] of leaves(es)) expect(ph(enMap.get(p) ?? ''), p).toBe(ph(v));
+    for (const k of ['auth.membership.waExpired', 'auth.membership.waSuspended']) {
+      expect(enMap.get(k)).toContain('{email}');
     }
   });
   it('cubre las 24 tonalidades y los 10 movimientos', () => {
