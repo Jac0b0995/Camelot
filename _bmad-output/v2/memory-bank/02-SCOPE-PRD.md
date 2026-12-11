@@ -13,7 +13,7 @@
 - Sync automático en la nube del índice compacto PC ↔ Móvil (< 250 KB).
 - Google OAuth (`RF-01`) compatible con `1 PC + 1 Móvil`.
 - Generador de Puentes Creativos (2–3 pasos sobre librería del DJ) y traducción EN de teoría extensa.
-- Separación `manualChunks` (`vendor-supabase`) para bajar chunk inicial bajo `500 kB`.
+- Separación `manualChunks` (`vendor-supabase`) para estabilidad de caché entre despliegues. Bajar el chunk inicial bajo `500 kB` requiere además recortar submódulos no usados de Supabase en una ola posterior aprobada (hallazgo `B-01`; puede implicar tocar `package.json`).
 
 ## COULD (Expansión v2.5)
 - Laboratorio Auditivo Offline con Web Audio API (audición desde voz grave Berklee/ABRSM y oído funcional Benbassat).
