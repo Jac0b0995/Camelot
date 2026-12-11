@@ -2,9 +2,9 @@
 
 - **Fecha de corte:** 2026-12-10
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `5d1cee5` (`feat(library): agregar parseLibrary unificado, tests ASVS E2E y benchmark 2000 tracks (F3-01)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 34 archivos / 461 tests Vitest OK, build OK, check:invariants OK).
-- **Fase Actual:** Fase 3 en curso (`F3-01` verificado → listo para `F3-02`).
+- **Último commit verificado en `main`:** `46ebb05` (`feat(library): agregar helpers locales de descarga y lectura de instantaneas con tests (F3-02 Ola 4)`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 39 archivos / 553 tests Vitest OK, build OK, check:invariants OK).
+- **Fase Actual:** Fase 3 en curso (`F3-01` y `F3-02` verificados → listo para `F3-03`).
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -15,7 +15,8 @@
 
 ## Bloqueos Activos
 - Ninguno en código.
-- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `517,62 kB` (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `525 kB` observado (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Prueba manual pendiente: descarga real de `downloadSnapshot` en navegador, al conectar la UI en `F3-03`.
 
 ## Siguiente Paso Único
-1. Abrir la inspección en Modo Plan de `F3-02` (Persistencia `IndexedDB` + exportación/importación `.camelot.json` < 250 KB + aviso iOS PWA ITP 7 días).
+1. Abrir la inspección en Modo Plan de `F3-03` (Mesa Unificada Crate: importación/exportación local, filtrado por tono Camelot/BPM/playlist, regla de 3 datos en Modo Cabina y edición local de `camelotId` y `role` en Modo Estudio).
