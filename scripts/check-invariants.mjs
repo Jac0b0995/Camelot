@@ -54,6 +54,7 @@ export function esModuloTeoria(ruta) {
   if (esTest(r)) return false
   return (
     r.startsWith('src/data/theory/') ||
+    r.startsWith('src/features/library/') ||
     ['src/data/moves.ts', 'src/data/harmony.ts', 'src/data/cabina.ts'].includes(r) ||
     [
       'src/features/theory/harmonyEngine.ts',
