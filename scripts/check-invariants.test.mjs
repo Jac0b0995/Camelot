@@ -276,6 +276,9 @@ describe('AUDIT-SQL (migracion 004)', () => {
     expect(real).toContain(ins)
     expect(det(real.replace(ins, 'NULL;'))).toEqual(['admin_set_access-audita'])
   })
+  it('admin_set_access castea p_status al ENUM access_status_type (incidente 42804)', () => {
+    expect(det(real.replace('p_status::public.access_status_type', 'p_status'))).toEqual(['admin_set_access-cast-enum'])
+  })
   it('la auditoria del WhatsApp nunca guarda el telefono', () => {
     expect(det(real.replace("jsonb_build_object('configured', v_value <> '')", "jsonb_build_object('configured', true, 'phone', v_value)"))).toEqual(['whatsapp-sin-pii'])
     expect(det(real.replace("jsonb_build_object('configured', v_value <> '')", "jsonb_build_object('phone', v_value)"))).toEqual(['whatsapp-sin-pii'])

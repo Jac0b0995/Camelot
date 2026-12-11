@@ -174,7 +174,7 @@ BEGIN
   END IF;
 
   UPDATE public.profiles
-  SET access_status = p_status,
+  SET access_status = p_status::public.access_status_type,
       membership_expires_at = CASE WHEN p_status = 'free' THEN NULL ELSE membership_expires_at END
   WHERE id = target_id AND role <> 'admin';
 

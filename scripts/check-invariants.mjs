@@ -217,6 +217,8 @@ export function checkAuditSql(texto, ruta = RUTA_SQL_AUDIT) {
     if (!new RegExp(`REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\([^)]*\\)\\s+FROM\\s+PUBLIC\\s*,\\s*anon`, 'i').test(sql)) falla(`${fn}-revoke`)
     if (new RegExp(`GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\([^)]*\\)\\s+TO\\s+[^;]*\\b(anon|public)\\b`, 'i').test(sql)) falla(`${fn}-grant-anon`)
   }
+  // Incidente 42804 (Produccion): una variable TEXT no se asigna a la columna ENUM sin cast explicito.
+  if (!/access_status\s*=\s*p_status::public\.access_status_type/i.test(cuerpoFuncion(sql, 'admin_set_access'))) falla('admin_set_access-cast-enum')
   // Sin PII en la auditoria del WhatsApp: solo {"configured": bool}.
   const wa = cuerpoFuncion(sql, 'admin_set_whatsapp')
   const sinPermitido = wa.replace(/jsonb_build_object\s*\(\s*'configured'\s*,\s*v_value\s*<>\s*''\s*\)/gi, '')
