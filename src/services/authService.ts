@@ -14,9 +14,27 @@ const NO_CONFIG = 'Supabase no está configurado.';
 
 const normalizar = (email: string): string => email.trim().toLowerCase();
 
-/** `device_slots` aún no existe (42P01 / PGRST205 / 404): despliegue gradual, no es un fallo del Admin. */
-function tablaInexistente(e: { code?: string; status?: number }): boolean {
-  return e.code === '42P01' || e.code === 'PGRST205' || e.status === 404;
+const MSG_ACCION_NO_DISPONIBLE = 'La acción aún no está disponible. Avisa al administrador técnico.';
+const MSG_ACCION_FALLO = 'No se pudo completar la operación. Intenta de nuevo.';
+
+/** Traduce errores de las RPC admin sin exponer detalles internos de la base de datos (INV-6). */
+function mensajeAdminRpc(e: { code?: string; message?: string; status?: number }): string {
+  if (e.code === 'P0002') return 'No se pudo guardar: la cuenta no existe o es la cuenta Admin.';
+  if (e.code === '22023') return 'Estado no válido.';
+  if (e.code === 'PGRST202' || e.status === 404) return MSG_ACCION_NO_DISPONIBLE;
+  const m = mensajeDeError(e, 'datos');
+  return m === e.message ? MSG_ACCION_FALLO : m;
+}
+
+/** Llama a una RPC admin auditada. Contrato fijo `{ error }`: nunca lanza. */
+async function rpcAdmin(fn: string, args: Record<string, string>): Promise<{ error: string | null }> {
+  if (!supabase) return { error: NO_CONFIG };
+  try {
+    const { error } = await supabase.rpc(fn, args);
+    return { error: error ? mensajeAdminRpc(error) : null };
+  } catch {
+    return { error: MSG_SIN_CONEXION };
+  }
 }
 
 export const authService = {
@@ -115,55 +133,22 @@ export const authService = {
     }
   },
 
-  /** Admin: pasa una cuenta a Free (sin vencimiento) o a Suspendida. No toca dispositivo ni `last_renewed_at`. */
+  /** Admin: pasa una cuenta a Free (sin vencimiento) o a Suspendida. RPC auditada `admin_set_access` (migración 004). */
   async adminSetAccess(targetId: string, estado: 'free' | 'suspended'): Promise<{ error: string | null }> {
-    if (!supabase) return { error: NO_CONFIG };
-    try {
-      const cambios = estado === 'free' ? { access_status: 'free', membership_expires_at: null } : { access_status: 'suspended' };
-      const { data, error } = await supabase.from('profiles').update(cambios).eq('id', targetId).neq('role', 'admin').select('id');
-      if (error) return { error: mensajeDeError(error, 'datos') };
-      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
-      return { error: null };
-    } catch {
-      return { error: MSG_SIN_CONEXION };
-    }
+    return rpcAdmin('admin_set_access', { target_id: targetId, p_status: estado });
   },
 
   /**
-   * Admin: libera los dispositivos. Borra los slots PC/Móvil del usuario (`device_slots`) y limpia el legado
-   * `profiles.device_id`/`device_label`; no toca estado, vencimiento ni acreditación.
-   * Si `device_slots` aún no existe (migración 003 sin ejecutar) se ignora y se limpia solo el legado.
+   * Admin: libera los dispositivos (RPC auditada `admin_reset_devices`, migración 004): borra los slots PC/Móvil
+   * y limpia el legado `profiles.device_id`/`device_label`; no toca estado, vencimiento ni acreditación.
    */
   async adminResetDevice(targetId: string): Promise<{ error: string | null }> {
-    if (!supabase) return { error: NO_CONFIG };
-    try {
-      const { error: errSlots } = await supabase.from('device_slots').delete().eq('user_id', targetId);
-      if (errSlots && !tablaInexistente(errSlots)) return { error: mensajeDeError(errSlots, 'datos') };
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({ device_id: null, device_label: null })
-        .eq('id', targetId)
-        .neq('role', 'admin')
-        .select('id');
-      if (error) return { error: mensajeDeError(error, 'datos') };
-      if (!data || data.length === 0) return { error: 'No se pudo guardar: la cuenta no existe o no tienes permiso.' };
-      return { error: null };
-    } catch {
-      return { error: MSG_SIN_CONEXION };
-    }
+    return rpcAdmin('admin_reset_devices', { target_id: targetId });
   },
 
-  /** Admin: actualiza SOLO `admin_whatsapp`. RLS bloquea en silencio (0 filas, sin error) si no eres admin. */
+  /** Admin: actualiza SOLO `admin_whatsapp` (RPC auditada `admin_set_whatsapp`; la auditoría no guarda el teléfono). */
   async adminSetWhatsapp(valor: string): Promise<{ error: string | null }> {
-    if (!supabase) return { error: NO_CONFIG };
-    try {
-      const { data, error } = await supabase.from('app_settings').update({ admin_whatsapp: valor }).eq('id', 1).select('id');
-      if (error) return { error: mensajeDeError(error, 'datos') };
-      if (!data || data.length === 0) return { error: 'No se pudo guardar: no tienes permiso.' };
-      return { error: null };
-    } catch {
-      return { error: MSG_SIN_CONEXION };
-    }
+    return rpcAdmin('admin_set_whatsapp', { p_value: valor });
   },
 
   /** Admin: acredita +30 días con la RPC atómica de la migración 002 (hora del servidor). */

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { auth, fromResult, fakeSupabase, reset } = vi.hoisted(() => {
+const { auth, fromResult, rpc, state, fakeSupabase } = vi.hoisted(() => {
   const auth = {
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
@@ -10,41 +10,24 @@ const { auth, fromResult, fakeSupabase, reset } = vi.hoisted(() => {
   };
   const fromResult: { value: { data: unknown; error: unknown } } = { value: { data: null, error: null } };
   const cadena = { eq: () => cadena, maybeSingle: () => Promise.resolve(fromResult.value) };
-  // Reset de dispositivos (F4-01): registra el orden de operaciones y devuelve resultados configurables.
-  const reset = {
-    ops: [] as string[],
-    slots: { error: null } as { error: unknown },
-    perfil: { data: [{ id: 'u2' }], error: null } as { data: unknown; error: unknown },
-  };
-  const fakeSupabase = {
-    auth,
-    from: (tabla: string) => ({
-      select: () => cadena,
-      delete: () => ({
-        eq: (col: string, val: string) => (reset.ops.push(`delete ${tabla} ${col}=${val}`), Promise.resolve(reset.slots)),
-      }),
-      update: (cambios: Record<string, unknown>) => {
-        const c = {
-          eq: (col: string, val: string) => (reset.ops.push(`update ${tabla} ${Object.keys(cambios).sort().join(',')} ${col}=${val}`), c),
-          neq: () => c,
-          select: () => Promise.resolve(reset.perfil),
-        };
-        return c;
-      },
-    }),
-  };
-  return { auth, fromResult, fakeSupabase, reset };
+  const rpc = vi.fn();
+  const fakeSupabase = { auth, rpc, from: () => ({ select: () => cadena }) };
+  // `client` permite simular el cliente Supabase nulo (sin configuración).
+  const state: { client: unknown } = { client: fakeSupabase };
+  return { auth, fromResult, rpc, state, fakeSupabase };
 });
 
-vi.mock('./supabase', () => ({ supabase: fakeSupabase }));
+vi.mock('./supabase', () => ({
+  get supabase() {
+    return state.client;
+  },
+}));
 
 import { authService } from './authService';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  reset.ops.length = 0;
-  reset.slots = { error: null };
-  reset.perfil = { data: [{ id: 'u2' }], error: null };
+  state.client = fakeSupabase;
   vi.stubGlobal('navigator', { onLine: true });
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: vi.fn() });
 });
@@ -114,32 +97,68 @@ describe('authService.getProfile', () => {
   });
 });
 
-describe('authService.adminResetDevice (F4-01, D3)', () => {
-  it('borra los slots del usuario y limpia el legado profiles.device_id/device_label', async () => {
-    expect(await authService.adminResetDevice('u2')).toEqual({ error: null });
-    expect(reset.ops).toEqual(['delete device_slots user_id=u2', 'update profiles device_id,device_label id=u2']);
+describe('RPC admin auditadas (F4-02, Ola 3)', () => {
+  const casos = [
+    {
+      nombre: 'adminSetAccess',
+      llamar: () => authService.adminSetAccess('u2', 'suspended'),
+      rpc: 'admin_set_access',
+      args: { target_id: 'u2', p_status: 'suspended' },
+    },
+    {
+      nombre: 'adminResetDevice',
+      llamar: () => authService.adminResetDevice('u2'),
+      rpc: 'admin_reset_devices',
+      args: { target_id: 'u2' },
+    },
+    {
+      nombre: 'adminSetWhatsapp',
+      llamar: () => authService.adminSetWhatsapp('+573001112233'),
+      rpc: 'admin_set_whatsapp',
+      args: { p_value: '+573001112233' },
+    },
+  ];
+
+  describe.each(casos)('$nombre', ({ llamar, rpc: nombreRpc, args }) => {
+    it('éxito: llama a la RPC con los parámetros exactos y devuelve { error: null }', async () => {
+      rpc.mockResolvedValue({ data: null, error: null });
+      expect(await llamar()).toEqual({ error: null });
+      expect(rpc).toHaveBeenCalledWith(nombreRpc, args);
+    });
+
+    it('42501 (sin permiso) → mensaje de permiso, sin detalles internos', async () => {
+      rpc.mockResolvedValue({ data: null, error: { code: '42501', message: 'No tienes permiso para algo interno' } });
+      expect(await llamar()).toEqual({ error: 'No tienes permiso para hacer esto.' });
+    });
+
+    it('error de red (error devuelto o excepción) → mensaje de sin conexión', async () => {
+      rpc.mockResolvedValueOnce({ data: null, error: { message: 'Failed to fetch' } });
+      expect((await llamar()).error).toBe('Sin conexión. Revisa tu internet.');
+      rpc.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      expect((await llamar()).error).toBe('Sin conexión. Revisa tu internet.');
+    });
+
+    it('cliente Supabase nulo → error de configuración sin llamar a la RPC', async () => {
+      state.client = null;
+      expect(await llamar()).toEqual({ error: 'Supabase no está configurado.' });
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('error desconocido de la base de datos no filtra su texto interno', async () => {
+      rpc.mockResolvedValue({ data: null, error: { code: 'XX000', message: 'relation "public.secret_tbl" exploded', status: 400 } });
+      const r = await llamar();
+      expect(r.error).toBe('No se pudo completar la operación. Intenta de nuevo.');
+      expect(r.error).not.toContain('secret_tbl');
+    });
   });
 
-  it.each([
-    ['42P01', { code: '42P01', message: 'relation does not exist' }],
-    ['PGRST205', { code: 'PGRST205', message: 'Could not find the table' }],
-    ['404', { message: 'Not Found', status: 404 }],
-  ])('tabla device_slots inexistente (%s, 003 sin ejecutar): se ignora y limpia el legado', async (_n, err) => {
-    reset.slots = { error: err };
-    expect(await authService.adminResetDevice('u2')).toEqual({ error: null });
-    expect(reset.ops).toContain('update profiles device_id,device_label id=u2');
-  });
-
-  it('otro error al borrar slots (p. ej. 403) se informa y NO toca profiles', async () => {
-    reset.slots = { error: { message: 'permission denied', status: 403 } };
-    const r = await authService.adminResetDevice('u2');
-    expect(r.error).toBeTruthy();
-    expect(reset.ops).toEqual(['delete device_slots user_id=u2']);
-  });
-
-  it('cuenta inexistente o sin permiso (0 filas en profiles) → error', async () => {
-    reset.perfil = { data: [], error: null };
-    expect((await authService.adminResetDevice('u2')).error).toContain('No se pudo guardar');
+  it('P0002 (cuenta no encontrada / Admin) y RPC inexistente PGRST202 tienen mensajes propios', async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'P0002', message: 'x' } });
+    expect((await authService.adminResetDevice('u2')).error).toContain('la cuenta no existe');
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.admin_set_access' } });
+    const r = await authService.adminSetAccess('u2', 'free');
+    expect(r.error).toContain('aún no está disponible');
+    expect(r.error).not.toContain('public.');
   });
 });
 
