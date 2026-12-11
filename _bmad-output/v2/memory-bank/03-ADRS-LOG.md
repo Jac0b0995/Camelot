@@ -19,3 +19,9 @@
 
 ## ADR-004 · Ergonomía de Cabina y Screen Wake Lock (Cierra Clavo 4)
 - **Decisión:** Tema negro puro OLED en Modo Cabina + `navigator.wakeLock.request('screen')` como mejora progresiva envuelta en `try/catch`, re-solicitada en `visibilitychange` y con indicador visual de estado (soporte iOS 18.4+ y fallbacks seguros).
+
+## ADR-005 · Reporte de Errores sin PII y Auditoría Inmutable de Acciones Admin (F4-02)
+- **Decisión (errores):** `ErrorBoundary` → `errorReportService` → RPC `log_client_error` (`SECURITY DEFINER`, `user_id = auth.uid()`, sin `INSERT` directo, límite silencioso 10/h por usuario y 60/h anónimos). Saneo en cliente (URLs, rutas de chunks, emails y tokens eliminados; `userAgent` reducido a familia; `route` = solo `pathname`) y en servidor (`CHECK` de longitud, `route !~ '[?#]'`). La UI muestra mensajes i18n limpios, nunca `error.message`.
+- **Regla Offline (`INV-3`):** el reporte nunca lanza ni bloquea la sesión; sin red o ante fallo se encola (máx. 10, `localStorage` con respaldo en memoria) y se vacía al evento `online` con un único vaciado a la vez.
+- **Decisión (auditoría):** `admin_actions` es de solo lectura para el Admin y solo la escriben, en la misma transacción, las RPC `admin_credit_30_days`, `admin_set_access`, `admin_reset_devices` y `admin_set_whatsapp`. Sin PII (el WhatsApp se audita solo como `configured: bool`). `authService` ya no hace `UPDATE`/`DELETE` directos y sus errores no exponen texto interno (`INV-6`).
+- **Consecuencia:** el Panel Admin exige la migración `004` en cada entorno antes de desplegar; `supabase/config.toml` es solo para desarrollo local (sin refs remotos ni claves).

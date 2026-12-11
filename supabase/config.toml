@@ -1,0 +1,29 @@
+# Camelot - Supabase CLI: SOLO desarrollo local (supabase start / db reset).
+# Sin project refs, URLs de staging/produccion ni claves (INV-1 / INV-6).
+project_id = "camelot-pwa"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+
+[db]
+port = 54322
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
