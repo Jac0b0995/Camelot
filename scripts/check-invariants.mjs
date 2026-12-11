@@ -68,6 +68,7 @@ export function esModuloTeoria(ruta) {
       'src/features/crate/crateMessages.ts',
       'src/features/crate/crateReducer.ts',
       'src/features/crate/crateActions.ts',
+      'src/features/crate/crateFilterState.ts',
     ].includes(r)
   )
 }

@@ -80,8 +80,8 @@ describe('INV-3 frontera offline de teoria', () => {
     expect(esModuloTeoria('src/data/moves.test.ts')).toBe(false)
     expect(esModuloTeoria('src/services/pwaService.ts')).toBe(false)
   })
-  it('esModuloTeoria protege los 5 modulos puros de crate (rutas POSIX y Windows)', () => {
-    for (const f of ['crateEngine', 'crateViewModel', 'crateMessages', 'crateReducer', 'crateActions']) {
+  it('esModuloTeoria protege los modulos puros de crate (rutas POSIX y Windows)', () => {
+    for (const f of ['crateEngine', 'crateViewModel', 'crateMessages', 'crateReducer', 'crateActions', 'crateFilterState']) {
       expect(esModuloTeoria(`src/features/crate/${f}.ts`)).toBe(true)
       expect(esModuloTeoria(`src\\features\\crate\\${f}.ts`)).toBe(true)
       expect(esModuloTeoria(`src/features/crate/${f}.test.ts`)).toBe(false)
@@ -89,7 +89,7 @@ describe('INV-3 frontera offline de teoria', () => {
     }
   })
   it('crate: useCrate.ts y *.tsx quedan libres para importar services/libraryFile', () => {
-    for (const f of ['useCrate.ts', 'CrateView.tsx', 'CrateRow.tsx', 'CrateToolbar.tsx']) {
+    for (const f of ['useCrate.ts', 'CrateView.tsx', 'CrateRow.tsx', 'CrateToolbar.tsx', 'CrateFilters.tsx']) {
       expect(esModuloTeoria(`src/features/crate/${f}`)).toBe(false)
       expect(esModuloTeoria(`src\\features\\crate\\${f}`)).toBe(false)
     }

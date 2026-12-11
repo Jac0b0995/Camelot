@@ -1,12 +1,40 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { formatKey } from '../../components/notation'
 import { KEYS_BY_ID } from '../../data/keys24'
 import { fmt } from '../../i18n/i18n'
 import { useT } from '../../i18n/langContext'
 import type { KeyId, NotationMode } from '../../types'
-import { nextLimit, paginate } from './crateEngine'
+import type { CrateTrack } from '../library/libraryTypes'
+import CrateFilters from './CrateFilters'
+import { CabinaRowItem, StudioRowItem } from './CrateRow'
+import {
+  filterTracks,
+  indexTracks,
+  listPlaylists,
+  nextLimit,
+  paginate,
+  relationMap,
+  sortTracks,
+  type BpmFilter,
+  type CrateFilter,
+} from './crateEngine'
+import {
+  DEFAULT_STUDIO_FILTERS,
+  decodePlaylist,
+  effectivePlaylistValue,
+  isStudioFilterDefault,
+  type StudioFilterState,
+} from './crateFilterState'
 import { messageKey } from './crateMessages'
-import { CABINA_PAGE, EMPTY_MARK, STUDIO_PAGE, rowArtist, toCabinaRow, toStudioRow } from './crateViewModel'
+import {
+  CABINA_PAGE,
+  STUDIO_PAGE,
+  anchorFromTrack,
+  cabinaFilter,
+  formatBpm,
+  isBpmToggleActive,
+  parseRefBpmInput,
+} from './crateViewModel'
 import { useCrate } from './useCrate'
 
 interface Props {
@@ -19,6 +47,7 @@ interface Props {
 
 const FOCUS = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400'
 const BTN = `min-h-11 touch-manipulation rounded-xl px-4 text-sm font-semibold disabled:opacity-50 ${FOCUS}`
+const SELECT = `min-h-11 w-full rounded-xl bg-raised px-3 text-sm text-ink ${FOCUS}`
 
 /** Resuelve una clave punteada (`crate.err.X`) en el diccionario; nunca muestra texto crudo del archivo. */
 function lookup(dict: object, key: string): string {
@@ -26,17 +55,61 @@ function lookup(dict: object, key: string): string {
   return typeof v === 'string' ? v : ''
 }
 
-/** Mesa Crate · Ola 2: vista base (Estudio completo mínimo; Cabina mínima de lectura). */
+/** Mesa Crate · Ola 3: filtros completos de Estudio y vista final de Cabina (3 datos). */
 export default function CrateView({ active, onSelect, mode, cabina, onLibraryChange }: Props) {
   const { t } = useT()
   const c = useCrate(onLibraryChange)
   const { state, pending } = c
   const libRef = useRef<HTMLInputElement>(null)
   const snapRef = useRef<HTMLInputElement>(null)
+
+  // ---- Estado de sesión de filtros ----
+  const [filters, setFilters] = useState<StudioFilterState>(DEFAULT_STUDIO_FILTERS)
+  const [refBpm, setRefBpm] = useState<number | null>(null)
+  const [cabCompatible, setCabCompatible] = useState(true)
+  const [cabBpmPct, setCabBpmPct] = useState(false)
+  const deferredQuery = useDeferredValue(filters.query)
+  const { harmonic, bpmMode, bpmMin, bpmMax, sortBy } = filters
+
+  const tracks = state.tracks
+  const index = useMemo(() => indexTracks(tracks), [tracks])
+  const lists = useMemo(() => listPlaylists(tracks), [tracks])
+  const rel = useMemo(() => relationMap(active), [active])
+
+  // Playlist efectiva: si la elegida ya no existe en la librería, vuelve a `all` (sin filtros fantasma).
+  const playlistVal = effectivePlaylistValue(filters.playlistVal, lists.playlists)
+  const playlist = decodePlaylist(playlistVal)
+
+  const bpmToggleOn = isBpmToggleActive(refBpm)
+  const cabinaOn = cabBpmPct && bpmToggleOn
+
+  const { sorted, sig } = useMemo(() => {
+    if (cabina) {
+      const f = cabinaFilter({ anchor: active, refBpm, compatible: cabCompatible, bpmPct: cabBpmPct, playlist })
+      return {
+        sorted: sortTracks(filterTracks(index, f), { by: 'harmonic', anchor: active, refBpm }),
+        sig: `C|${active}|${refBpm}|${cabCompatible}|${cabinaOn}|${playlistVal}`,
+      }
+    }
+    let bpm: BpmFilter = { mode: 'off' }
+    if (bpmMode === 'pct') bpm = { mode: 'pct', refBpm }
+    else if (bpmMode === 'range')
+      bpm = { mode: 'range', min: parseRefBpmInput(bpmMin), max: parseRefBpmInput(bpmMax) }
+    const f: CrateFilter = { anchor: active, harmonic, bpm, playlist, query: deferredQuery }
+    return {
+      sorted: sortTracks(filterTracks(index, f), { by: sortBy, anchor: active, refBpm }),
+      sig: `S|${active}|${refBpm}|${harmonic}|${bpmMode}|${bpmMin}|${bpmMax}|${playlistVal}|${deferredQuery}|${sortBy}`,
+    }
+    // `playlist` deriva de `playlistVal`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cabina, index, active, refBpm, cabCompatible, cabBpmPct, cabinaOn, playlistVal, harmonic, bpmMode, bpmMin, bpmMax, sortBy, deferredQuery])
+
+  // ---- Paginación (se reinicia al cambiar filtros efectivos, ancla, refBpm, modo o librería) ----
   const base = cabina ? CABINA_PAGE : STUDIO_PAGE
-  const sig = `${cabina}|${state.tracks.length}|${state.meta?.updatedAt ?? ''}`
-  const [pg, setPg] = useState({ sig, limit: base })
-  const limit = pg.sig === sig ? pg.limit : base
+  const fullSig = `${sig}|${tracks.length}|${state.meta?.updatedAt ?? ''}`
+  const [pg, setPg] = useState({ sig: fullSig, limit: base })
+  const limit = pg.sig === fullSig ? pg.limit : base
+  const page = paginate(sorted, limit)
 
   const { cancelPending } = c
   useEffect(() => {
@@ -44,8 +117,34 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   }, [cabina, cancelPending])
 
   const busy = state.busy || state.status === 'loading'
-  const page = paginate(state.tracks, limit)
-  const label = (k: KeyId | null) => (k ? formatKey(KEYS_BY_ID[k], mode).primary : EMPTY_MARK)
+  const label = (k: KeyId) => formatKey(KEYS_BY_ID[k], mode).primary
+
+  const patch = useCallback((p: Partial<StudioFilterState>) => setFilters((s) => ({ ...s, ...p })), [])
+  // `refText` solo se toca al teclear, al tocar fila, al limpiar o al restablecer.
+  const onRefText = useCallback((text: string) => {
+    setFilters((s) => ({ ...s, refText: text }))
+    setRefBpm(parseRefBpmInput(text))
+  }, [])
+  const onClearRef = useCallback(() => {
+    setFilters((s) => ({ ...s, refText: '' }))
+    setRefBpm(null)
+  }, [])
+  const onReset = useCallback(() => {
+    setFilters(DEFAULT_STUDIO_FILTERS)
+    setRefBpm(null)
+  }, [])
+
+  const onPick = useCallback(
+    (tr: CrateTrack) => {
+      const next = anchorFromTrack(tr, { anchor: active, refBpm })
+      if (next.anchor !== null && next.anchor !== active) onSelect(next.anchor)
+      if (next.refBpm !== refBpm) {
+        setRefBpm(next.refBpm)
+        setFilters((s) => ({ ...s, refText: next.refBpm === null ? '' : formatBpm(next.refBpm) }))
+      }
+    },
+    [active, refBpm, onSelect],
+  )
 
   const onFile = (kind: 'library' | 'snapshot') => (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
@@ -57,6 +156,21 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
   const notice = state.notice
   const noticeText = notice ? lookup(t, messageKey(notice.code)) : ''
   const showPending = pending !== null && !cabina
+
+  const playlistOptions = (
+    <>
+      <option value="all">{t.crate.filters.playlistAll}</option>
+      <option value="none">{fmt(t.crate.filters.playlistNone, { count: lists.none })}</option>
+      {lists.playlists.map((p) => (
+        <option key={p.name} value={`name:${p.name}`}>
+          {fmt(t.crate.filters.playlistOption, { name: p.name, count: p.count })}
+        </option>
+      ))}
+    </>
+  )
+
+  const hasLib = tracks.length > 0
+  const segCls = (on: boolean) => `${BTN} ${on ? 'bg-accent text-accent-ink' : 'bg-raised text-ink'}`
 
   return (
     <section className="flex w-full max-w-3xl flex-col gap-3 text-ink" aria-label={t.crate.title}>
@@ -70,10 +184,10 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
             <button type="button" disabled={busy} onClick={() => snapRef.current?.click()} className={`${BTN} bg-raised text-ink`}>
               {t.crate.importSnapshot}
             </button>
-            <button type="button" disabled={busy || state.tracks.length === 0} onClick={c.exportSnapshot} className={`${BTN} bg-raised text-ink`}>
+            <button type="button" disabled={busy || tracks.length === 0} onClick={c.exportSnapshot} className={`${BTN} bg-raised text-ink`}>
               {t.crate.export}
             </button>
-            <button type="button" disabled={busy || state.tracks.length === 0} onClick={c.clearLibrary} className={`${BTN} bg-raised text-ink`}>
+            <button type="button" disabled={busy || tracks.length === 0} onClick={c.clearLibrary} className={`${BTN} bg-raised text-ink`}>
               {t.crate.clear}
             </button>
             <input ref={libRef} type="file" accept=".xml,.nml,.csv" className="hidden" tabIndex={-1} onChange={onFile('library')} />
@@ -87,7 +201,7 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
               </p>
               <p className="mt-1">
                 {fmt(pending.kind === 'clear' ? t.crate.confirmClearBody : t.crate.confirmReplaceBody, {
-                  count: state.tracks.length,
+                  count: tracks.length,
                 })}
               </p>
               <div className="mt-2 flex gap-2">
@@ -103,7 +217,7 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
         </>
       )}
 
-      {state.persistence === 'memory' && state.tracks.length > 0 && (
+      {state.persistence === 'memory' && hasLib && (
         <p role="status" aria-live="polite" className="rounded-xl bg-surface p-3 text-sm text-ink-body">
           {t.crate.memoryBanner}
         </p>
@@ -135,60 +249,108 @@ export default function CrateView({ active, onSelect, mode, cabina, onLibraryCha
 
       {state.status === 'loading' ? (
         <p role="status" aria-live="polite" className="text-sm text-ink-body">{t.crate.loading}</p>
-      ) : state.tracks.length === 0 ? (
+      ) : !hasLib ? (
         <p className="text-sm text-ink-body">{cabina ? t.crate.emptyCabina : t.crate.emptyStudio}</p>
       ) : (
         <>
+          {cabina ? (
+            <div role="group" aria-label={t.crate.cabina.controlsAria} className="flex flex-col gap-2">
+              <p className="text-base font-bold text-accent-text">
+                {refBpm !== null
+                  ? fmt(t.crate.cabina.anchorBpm, { key: label(active), bpm: formatBpm(refBpm) })
+                  : fmt(t.crate.cabina.anchor, { key: label(active) })}
+              </p>
+              <div role="group" aria-label={t.crate.cabina.levelAria} className="grid grid-cols-2 gap-2">
+                <button type="button" aria-pressed={cabCompatible} onClick={() => setCabCompatible(true)} className={segCls(cabCompatible)}>
+                  {t.crate.cabina.compatible}
+                </button>
+                <button type="button" aria-pressed={!cabCompatible} onClick={() => setCabCompatible(false)} className={segCls(!cabCompatible)}>
+                  {t.crate.cabina.exact}
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={!bpmToggleOn}
+                aria-pressed={cabinaOn}
+                aria-describedby={bpmToggleOn ? undefined : 'crate-bpm-hint'}
+                onClick={() => setCabBpmPct((v) => !v)}
+                className={segCls(cabinaOn)}
+              >
+                {t.crate.cabina.bpmToggle}
+              </button>
+              {!bpmToggleOn && (
+                <p id="crate-bpm-hint" className="text-xs text-ink-soft">
+                  {t.crate.cabina.bpmHint}
+                </p>
+              )}
+              <select
+                aria-label={t.crate.cabina.playlistAria}
+                value={playlistVal}
+                onChange={(e) => patch({ playlistVal: e.target.value })}
+                className={SELECT}
+              >
+                {playlistOptions}
+              </select>
+            </div>
+          ) : (
+            <CrateFilters
+              t={t}
+              value={filters}
+              onChange={patch}
+              onRefText={onRefText}
+              onClearRef={onClearRef}
+              onReset={onReset}
+              isDefault={isStudioFilterDefault({ ...filters, playlistVal })}
+              playlists={lists.playlists}
+              noneCount={lists.none}
+              playlistVal={playlistVal}
+            />
+          )}
+
           <p role="status" aria-live="polite" className="text-xs text-ink-soft">
             {fmt(t.crate.showing, { shown: page.shown, total: page.total })}
           </p>
-          <ul aria-label={t.crate.listAria} className="flex flex-col gap-1.5">
-            {page.items.map((tr) => {
-              const key = tr.camelotId
-              const cr = toCabinaRow(tr)
-              const sr = toStudioRow(tr)
-              const aria = fmt(t.crate.trackAria, {
-                title: tr.title,
-                artist: rowArtist(tr),
-                key: key ? label(key) : t.crate.noKey,
-                bpm: cr.bpm,
-              })
-              const body = cabina ? (
-                <>
-                  <span className="w-12 shrink-0 text-xl font-extrabold text-accent-text">{label(key)}</span>
-                  <span className="w-12 shrink-0 text-base text-ink-body">{cr.bpm}</span>
-                  <span className="min-w-0 flex-1 truncate text-base font-semibold">{cr.title}</span>
-                </>
-              ) : (
-                <>
-                  <span className="w-14 shrink-0 text-lg font-extrabold text-accent-text">{label(key)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{sr.title}</span>
-                    <span className="block truncate text-xs text-ink-soft">{sr.artist}</span>
-                  </span>
-                  <span className="shrink-0 text-sm text-ink-body">{sr.bpm}</span>
-                </>
-              )
-              const cls = `flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1 text-left ${key === active ? 'bg-accent text-accent-ink' : 'bg-raised text-ink'}`
-              return (
-                <li key={tr.id}>
-                  {key ? (
-                    <button type="button" aria-label={aria} aria-pressed={key === active} onClick={() => onSelect(key)} className={`${cls} touch-manipulation ${FOCUS}`}>
-                      {body}
+
+          {page.total === 0 ? (
+            <div className="flex flex-col gap-2 rounded-xl bg-surface p-3 text-sm text-ink-body">
+              <p>{t.crate.cabina.noResults}</p>
+              {cabina && (
+                <div className="flex flex-col gap-2">
+                  {!cabCompatible && (
+                    <button type="button" onClick={() => setCabCompatible(true)} className={`${BTN} bg-raised text-ink`}>
+                      {t.crate.cabina.widen}
                     </button>
+                  )}
+                  {cabinaOn && (
+                    <button type="button" onClick={() => setCabBpmPct(false)} className={`${BTN} bg-raised text-ink`}>
+                      {t.crate.cabina.dropPct}
+                    </button>
+                  )}
+                  {playlistVal !== 'all' && (
+                    <button type="button" onClick={() => patch({ playlistVal: 'all' })} className={`${BTN} bg-raised text-ink`}>
+                      {t.crate.cabina.allPlaylists}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <ul aria-label={t.crate.listAria} className="flex flex-col gap-1.5">
+              {page.items.map((tr) => (
+                <li key={tr.id}>
+                  {cabina ? (
+                    <CabinaRowItem track={tr} active={active} mode={mode} t={t} onPick={onPick} />
                   ) : (
-                    <div aria-label={aria} role="group" className={cls}>
-                      {body}
-                    </div>
+                    <StudioRowItem track={tr} active={active} mode={mode} t={t} onPick={onPick} rel={rel} refBpm={refBpm} />
                   )}
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
           {page.hasMore && (
             <button
               type="button"
-              onClick={() => setPg({ sig, limit: nextLimit(limit, base) })}
+              onClick={() => setPg({ sig: fullSig, limit: nextLimit(limit, base) })}
               className={`${BTN} bg-raised text-ink`}
             >
               {fmt(t.crate.more, { n: Math.min(base, page.remaining) })}
