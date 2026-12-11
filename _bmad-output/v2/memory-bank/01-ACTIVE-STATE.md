@@ -2,9 +2,9 @@
 
 - **Fecha de corte:** 2026-12-11
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `9e08d78` (`feat(crate): agregar edicion local, radiografia tonal y pase a11y (F3-03 Ola 4)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 46 archivos / 666 tests Vitest OK, build OK, check:invariants OK).
-- **Fase Actual:** Fase 3 en curso (`F3-01`, `F3-02` y `F3-03` verificados → listo para `F3-04`).
+- **Último commit verificado en `main`:** `cb0f595` (`feat(crate): integrar 6 intenciones, rupturas seguras y toggle playlist/coleccion en UI e i18n (F3-04 Ola 2)`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 48 archivos / 704 tests Vitest OK, build OK, check:invariants OK).
+- **Fase Actual:** **Fase 3 COMPLETADA AL 100 %** (`F3-01`, `F3-02`, `F3-03` y `F3-04` verificados) → lista para iniciar **Fase 4 (`F4-01`)**.
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -15,8 +15,8 @@
 
 ## Bloqueos Activos
 - Ninguno en código.
-- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `537,01 kB` observado (`CrateView` ya va en chunk lazy de `50,45 kB`; separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
-- Prueba manual en navegador PENDIENTE (no ejecutada ni confirmada): (a) descarga real de `downloadSnapshot`, (b) edición inline de `camelotId`/`role` + recarga + exportar `.camelot.json`, (c) Modo Cabina en 375 px OLED.
+- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal `index` en `539,86 kB` observado (`CrateView` en chunk lazy de `58,60 kB`; separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Pruebas manuales en navegador (`npm run preview`): **PASS** — validación en navegador real de Fase 3: descarga/reimportación real de `downloadSnapshot`, edición local `camelotId`/`role` + persistencia en `IndexedDB` tras recarga, radiografía tonal, Cabina 375 px OLED de 3 datos, 6 Intenciones, Rupturas Seguras y toggle Playlist/Colección en ES/EN con 0 tráfico de red.
 
 ## Siguiente Paso Único
-1. Abrir en Modo Plan el entregable `F3-04` (6 Intenciones de mezcla y Rupturas Seguras sobre la Mesa Crate) o decidir paso a Fase 4.
+1. Abrir en Modo Plan el primer entregable de **Fase 4 (`F4-01`)** siguiendo el orden de `04-FEATURE-TRACKER.md`.
