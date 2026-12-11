@@ -2,6 +2,11 @@ import type { Dict } from './es'
 
 export const en: Dict = {
   common: { loading: 'Loading…', version: 'Camelot v{v}' },
+  errorBoundary: {
+    title: 'Something went wrong while loading Camelot.',
+    hint: 'Your local data is intact. Reload to continue.',
+    reload: 'Reload',
+  },
   lang: { toggle: 'Switch language to Spanish', current: 'EN' },
   nav: {
     aria: 'Views',

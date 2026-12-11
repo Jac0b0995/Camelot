@@ -9,6 +9,11 @@ import type { KeyId, NotationMode } from '../types'
 // Textos de moves/rescate/mood se derivan de los datos puros: una sola fuente en español.
 export const es = {
   common: { loading: 'Cargando…', version: 'Camelot v{v}' },
+  errorBoundary: {
+    title: 'Algo salió mal al cargar Camelot.',
+    hint: 'Tus datos locales siguen intactos. Recarga para continuar.',
+    reload: 'Recargar',
+  },
   lang: { toggle: 'Cambiar idioma a inglés', current: 'ES' },
   nav: {
     aria: 'Vistas',
