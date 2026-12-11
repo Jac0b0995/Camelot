@@ -9,7 +9,7 @@
 | `F1-01` | Fase 1 | Dossier competitivo 2026 + Unit Economics + Encuesta Van Westendorp (`ES`/`EN`) | `VERIFICADO` | _bmad-output/v2/refs/03-monetization-gtm-study.md |
 | `F2-01` | Fase 2 | Calibración de rigor teórico (Berklee/ABRSM/ITPRA/Pitch +7) y tabla de 6 señales *Crowdreading* | `VERIFICADO` | 5ce6a9f |
 | `F2-02` | Fase 2 | Base `i18n` (`ES`/`EN`) + Conmutador **Modo Cabina (OLED + 3 datos + Wake Lock)** ↔ **Modo Estudio** | `VERIFICADO` | `ff63909` |
-| `F3-01` | Fase 3 | `libraryParser.ts` puro + fixtures reales (Rekordbox, Traktor, VirtualDJ, CSV) + sanitización ASVS | `PENDIENTE` | – |
+| `F3-01` | Fase 3 | `libraryParser.ts` puro + fixtures reales (Rekordbox, Traktor, VirtualDJ, CSV) + sanitización ASVS | `VERIFICADO` | `5d1cee5` |
 | `F3-02` | Fase 3 | Persistencia `IndexedDB` + `.camelot.json` + aviso iOS PWA (ITP 7 días) | `PENDIENTE` | – |
 | `F3-03` | Fase 3 | Mesa Unificada `Crate` (6 Intenciones, Rupturas Seguras, toggle Playlist/Colección, radiografía) | `PENDIENTE` | – |
 | `F4-01` | Fase 4 | Entorno Staging + tabla `device_slots` (`1 PC + 1 Móvil`) + RLS compatible con `INV-3` | `PENDIENTE` | – |

@@ -1,10 +1,10 @@
 # 01-ACTIVE-STATE · Estado Vivo del Proyecto
 
-- **Fecha de corte:** 2026-12-09
+- **Fecha de corte:** 2026-12-10
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `ff63909` (`feat(ui): agregar i18n ES/EN, Modo Cabina OLED con Wake Lock y calibracion direccional (F2-02)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 25 archivos / 277 tests Vitest OK, build OK, check:invariants OK).
-- **Fase Actual:** Fase 2 cerrada (F2-01 y F2-02 verificados) → lista para abrir Fase 3 (F3-01: Parser Universal Offline).
+- **Último commit verificado en `main`:** `5d1cee5` (`feat(library): agregar parseLibrary unificado, tests ASVS E2E y benchmark 2000 tracks (F3-01)`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 34 archivos / 461 tests Vitest OK, build OK, check:invariants OK).
+- **Fase Actual:** Fase 3 en curso (`F3-01` verificado → listo para `F3-02`).
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -15,7 +15,7 @@
 
 ## Bloqueos Activos
 - Ninguno en código.
-- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `500,89 kB` (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
+- Deuda diferida controlada (`_bmad-output/deferred-work.md`): chunk principal en `517,62 kB` (separar `vendor-supabase` con `manualChunks` en v2.1) y Vitest `retry: 1` en Node 24.
 
 ## Siguiente Paso Único
-1. Abrir la inspección en Modo Plan de `F3-01` (`libraryParser.ts` puro + fixtures reales Rekordbox/Traktor/VirtualDJ/CSV + sanitización OWASP ASVS 5.0).
+1. Abrir la inspección en Modo Plan de `F3-02` (Persistencia `IndexedDB` + exportación/importación `.camelot.json` < 250 KB + aviso iOS PWA ITP 7 días).
