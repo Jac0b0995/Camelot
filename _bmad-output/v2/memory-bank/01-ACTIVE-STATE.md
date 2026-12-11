@@ -2,9 +2,9 @@
 
 - **Fecha de corte:** 2026-12-11
 - **Versión / Línea Base:** v2.0-alpha (Corte post-v1.0)
-- **Último commit verificado en `main`:** `21645d1` (`feat(devices): implementar Staging, device_slots (1 PC + 1 Movil) y RLS INV-3 (F4-01)`)
-- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 51 archivos / 820 tests Vitest OK, build OK, check:invariants OK con AUDIT-SQL).
-- **Fase Actual:** **Fase 4 en curso** — `F4-01` VERIFICADO (migraciones 001-003 aplicadas en Staging y Producción; checks SQL 23/23 y 24/24; smoke test y login manual OK) → `F4-02` IMPLEMENTADO (Olas 1-4 commiteadas en local, sin push; migración 004 verificada solo en Staging) → pendiente de verificación manual para sellar `VERIFICADO`.
+- **Último commit verificado en `main`:** `7ba72b2` (`fix(db): castear p_status a access_status_type en admin_set_access`)
+- **Estado de QA (`npm run verify`):** VERDE (typecheck OK, lint OK, 52 archivos / 837 tests Vitest OK, build OK, check:invariants OK con AUDIT-SQL).
+- **Fase Actual:** **Fase 4 completa** — `F4-01` VERIFICADO (migraciones 001-003 en Staging y Producción; checks SQL 23/23 y 24/24; smoke test y login manual OK) y `F4-02` VERIFICADO (migración 004 en Staging y Producción; `admin_audit_check.sql` 38/38 TODOS_OK; CI y smoke test en verde; «Bajar a Free» probado en Producción con fila en `admin_actions`; `ErrorBoundary` offline → cola `camelot.errq` → `client_errors` sin PII). REQ-06 y REQ-07 cubiertos.
 
 ## Decisiones Aprobadas Recientemente
 1. Pivote de herramienta de consulta a Copiloto Narrativo bilingüe (`ES`/`EN`) con **Modo Cabina** vs. **Modo Estudio**.
@@ -19,4 +19,4 @@
 - Pruebas manuales en navegador (`npm run preview`): **PASS** — validación en navegador real de Fase 3: descarga/reimportación real de `downloadSnapshot`, edición local `camelotId`/`role` + persistencia en `IndexedDB` tras recarga, radiografía tonal, Cabina 375 px OLED de 3 datos, 6 Intenciones, Rupturas Seguras y toggle Playlist/Colección en ES/EN con 0 tráfico de red.
 
 ## Siguiente Paso Único
-1. Verificar `F4-02` manualmente y sellarlo `VERIFICADO`: hacer push tras CI verde, aplicar `004_client_errors_admin_actions.sql` en Producción (idempotente) y correr `admin_audit_check.sql`; smoke test post-deploy en verde; login manual en ventana privada; ejecutar una acción admin (acreditar/suspender) y confirmar su fila en `admin_actions`; forzar un error y confirmar su fila en `client_errors` sin PII.
+1. Fase 4 cerrada: el tracker no tiene más ítems pendientes. Decidir y registrar en `04-FEATURE-TRACKER.md` el primer ítem de la Ola v2.1 (SHOULD de `02-SCOPE-PRD.md`): `manualChunks` `vendor-supabase`, sync del índice compacto, Google OAuth o Puentes Creativos.
