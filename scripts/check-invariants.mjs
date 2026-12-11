@@ -131,6 +131,7 @@ export function checkWrangler(tracked, existe) {
 }
 
 export const RUTA_SQL_SLOTS = 'supabase/migrations/003_device_slots.sql'
+export const RUTA_SQL_AUDIT = 'supabase/migrations/004_client_errors_admin_actions.sql'
 export const RUTA_WORKFLOW_STAGING = '.github/workflows/deploy-staging.yml'
 
 // Los comentarios SQL pueden nombrar cosas prohibidas; solo se revisa codigo.
@@ -163,6 +164,63 @@ export function checkDeviceSlotsSql(texto, ruta = RUTA_SQL_SLOTS) {
   const fallos = []
   for (const [codigo, re] of debe) if (!re.test(sql)) fallos.push({ regla: 'DEVICE-SLOTS-SQL', archivo: ruta, detalle: codigo })
   for (const [codigo, re] of noDebe) if (re.test(sql)) fallos.push({ regla: 'DEVICE-SLOTS-SQL', archivo: ruta, detalle: codigo })
+  return fallos
+}
+
+// Cuerpo de una funcion (desde su CREATE hasta el siguiente CREATE FUNCTION o fin de archivo).
+function cuerpoFuncion(sql, nombre) {
+  const ini = sql.search(new RegExp(`CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\s+public\\.${nombre}\\s*\\(`, 'i'))
+  if (ini < 0) return ''
+  const resto = sql.slice(ini + 20)
+  const fin = resto.search(/CREATE\s+OR\s+REPLACE\s+FUNCTION/i)
+  return fin < 0 ? resto : resto.slice(0, fin)
+}
+
+// F4-02: guardas estaticas de la migracion de client_errors / admin_actions (RLS, auditoria inmutable, sin PII).
+// Nunca imprime el texto: solo regla, archivo y un codigo fijo del chequeo que falla.
+export function checkAuditSql(texto, ruta = RUTA_SQL_AUDIT) {
+  const sql = sqlSinComentarios(texto)
+  const admin = ['admin_credit_30_days', 'admin_set_access', 'admin_reset_devices', 'admin_set_whatsapp']
+  const debe = [
+    ['rls-client-errors', /ALTER\s+TABLE\s+public\.client_errors\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+    ['rls-admin-actions', /ALTER\s+TABLE\s+public\.admin_actions\s+ENABLE\s+ROW\s+LEVEL\s+SECURITY/i],
+    ['revoke-client-errors', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.client_errors\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i],
+    ['revoke-admin-actions', /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.admin_actions\s+FROM\s+PUBLIC\s*,\s*anon\s*,\s*authenticated/i],
+    ['grant-admin-actions-solo-select', /GRANT\s+SELECT\s+ON\s+TABLE\s+public\.admin_actions\s+TO\s+authenticated\s*;/i],
+    ['select-solo-admin', /ON\s+public\.admin_actions\s+FOR\s+SELECT[\s\S]*?USING\s*\(\s*public\.is_admin\(\)\s*\)/i],
+    ['log-definer', /FUNCTION\s+public\.log_client_error[\s\S]*?SECURITY\s+DEFINER\s+SET\s+search_path\s*=\s*public/i],
+    ['log-uid-servidor', /auth\.uid\(\)/i],
+    ['log-limite-usuario', />=\s*10\b/],
+    ['log-limite-anon', />=\s*60\b/],
+    ['log-revoke', /REVOKE\s+ALL\s+ON\s+FUNCTION\s+public\.log_client_error\([^)]*\)\s+FROM\s+PUBLIC\s*;/i],
+  ]
+  const noDebe = [
+    ['politica-abierta', /(USING|WITH\s+CHECK)\s*\(\s*true\s*\)/i],
+    ['service-role', /service_role|sb_secret_/i],
+    ['politica-escritura', /CREATE\s+POLICY[^;]*?ON\s+public\.(admin_actions|client_errors)\s+FOR\s+(INSERT|UPDATE|ALL)\b/i],
+    ['politica-delete-auditoria', /CREATE\s+POLICY[^;]*?ON\s+public\.admin_actions\s+FOR\s+DELETE\b/i],
+    ['grant-escritura-auditoria', /GRANT\s+[^;]*\b(INSERT|UPDATE|DELETE|ALL)\b[^;]*\s+ON\s+(TABLE\s+)?public\.admin_actions/i],
+    ['grant-tabla-anon', /GRANT\s+[^;]*\s+ON\s+(TABLE\s+)?public\.(admin_actions|client_errors)\s+TO\s+[^;]*\b(anon|public)\b/i],
+    ['log-user-id-argumento', /p_user_id/i],
+    ['log-excepcion', /RAISE\s+EXCEPTION/i, 'log_client_error'],
+    ['pii-en-reporte', /\b(email|user_agent\b|ip_address|inet_client_addr)/i, 'log_client_error'],
+  ]
+  const fallos = []
+  const falla = (detalle) => fallos.push({ regla: 'AUDIT-SQL', archivo: ruta, detalle })
+  for (const [codigo, re] of debe) if (!re.test(sql)) falla(codigo)
+  for (const [codigo, re, fn] of noDebe) if (re.test(fn ? cuerpoFuncion(sql, fn) : sql)) falla(codigo)
+  for (const fn of admin) {
+    const cuerpo = cuerpoFuncion(sql, fn)
+    if (!/SECURITY\s+DEFINER\s+SET\s+search_path\s*=\s*public/i.test(cuerpo)) falla(`${fn}-definer`)
+    if (!/NOT\s+public\.is_admin\(\)/i.test(cuerpo)) falla(`${fn}-is-admin`)
+    if (!/INSERT\s+INTO\s+public\.admin_actions/i.test(cuerpo)) falla(`${fn}-audita`)
+    if (!new RegExp(`REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\([^)]*\\)\\s+FROM\\s+PUBLIC\\s*,\\s*anon`, 'i').test(sql)) falla(`${fn}-revoke`)
+    if (new RegExp(`GRANT\\s+EXECUTE\\s+ON\\s+FUNCTION\\s+public\\.${fn}\\([^)]*\\)\\s+TO\\s+[^;]*\\b(anon|public)\\b`, 'i').test(sql)) falla(`${fn}-grant-anon`)
+  }
+  // Sin PII en la auditoria del WhatsApp: solo {"configured": bool}.
+  const wa = cuerpoFuncion(sql, 'admin_set_whatsapp')
+  const sinPermitido = wa.replace(/jsonb_build_object\s*\(\s*'configured'\s*,\s*v_value\s*<>\s*''\s*\)/gi, '')
+  if (sinPermitido === wa || /jsonb_build_object/i.test(sinPermitido)) falla('whatsapp-sin-pii')
   return fallos
 }
 
@@ -246,6 +304,7 @@ export function main() {
     ...checkInv6(archivos6, tracked),
     ...checkWrangler(tracked, existsSync),
     ...checkDeviceSlotsSql(leer(RUTA_SQL_SLOTS)),
+    ...checkAuditSql(leer(RUTA_SQL_AUDIT)),
     ...checkStagingWorkflow(leer(RUTA_WORKFLOW_STAGING)),
   ]
 
@@ -253,7 +312,7 @@ export function main() {
     for (const { regla, archivo, detalle } of fallos) console.error(`${regla} ${archivo}${detalle ? ` [${detalle}]` : ''}`)
     process.exit(1)
   }
-  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER, DEVICE-SLOTS-SQL, STAGING)')
+  console.log('Invariantes OK (INV-1, INV-3, INV-6, WRANGLER, DEVICE-SLOTS-SQL, AUDIT-SQL, STAGING)')
 }
 
 if (Boolean(process.argv[1]) && pathToFileURL(process.argv[1]).href === import.meta.url) {

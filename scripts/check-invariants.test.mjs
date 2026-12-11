@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
+  checkAuditSql,
   checkDeviceSlotsSql,
   checkStagingWorkflow,
   checkInv1,
@@ -231,6 +233,58 @@ describe('DEVICE-SLOTS-SQL (migracion 003)', () => {
   })
   it('la ruta se informa tal cual (POSIX o Windows)', () => {
     expect(checkDeviceSlotsSql('', 'supabase\\migrations\\003_device_slots.sql')[0].archivo).toBe('supabase\\migrations\\003_device_slots.sql')
+  })
+})
+
+describe('AUDIT-SQL (migracion 004)', () => {
+  const real = readFileSync(new URL('../supabase/migrations/004_client_errors_admin_actions.sql', import.meta.url), 'utf8')
+  const det = (sql) => checkAuditSql(sql).map((f) => f.detalle)
+  it('pasa con la migracion real', () => {
+    expect(checkAuditSql(real)).toEqual([])
+  })
+  it('ignora menciones prohibidas dentro de comentarios SQL', () => {
+    expect(checkAuditSql(`-- USING (true) service_role GRANT INSERT ON public.admin_actions TO anon\n/* p_user_id */\n${real}`)).toEqual([])
+  })
+  it('exige RLS y REVOKE en ambas tablas', () => {
+    expect(det(real.replace('ALTER TABLE public.client_errors ENABLE ROW LEVEL SECURITY', ''))).toEqual(['rls-client-errors'])
+    expect(det(real.replace('ALTER TABLE public.admin_actions ENABLE ROW LEVEL SECURITY', ''))).toEqual(['rls-admin-actions'])
+    expect(det(real.replace('REVOKE ALL ON TABLE public.admin_actions FROM PUBLIC, anon, authenticated', ''))).toEqual(['revoke-admin-actions'])
+  })
+  it('rechaza escritura directa o acceso anon sobre las tablas', () => {
+    expect(det(real + '\nGRANT INSERT ON TABLE public.admin_actions TO authenticated;')).toContain('grant-escritura-auditoria')
+    expect(det(real + '\nGRANT SELECT ON TABLE public.client_errors TO anon;')).toContain('grant-tabla-anon')
+    expect(det(real + '\nCREATE POLICY "w" ON public.client_errors FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);')).toContain('politica-escritura')
+    expect(det(real + '\nCREATE POLICY "d" ON public.admin_actions FOR DELETE TO authenticated USING (public.is_admin());')).toContain('politica-delete-auditoria')
+    expect(det(real + '\nCREATE POLICY "x" ON public.client_errors FOR SELECT USING (true);')).toContain('politica-abierta')
+    expect(det(real + '\nSELECT service_role;')).toEqual(['service-role'])
+  })
+  it('log_client_error: user_id del servidor, limite silencioso y sin PII', () => {
+    expect(det(real.replace('p_message           TEXT,', 'p_message TEXT, p_user_id UUID,'))).toContain('log-user-id-argumento')
+    expect(det(real.replace('IF v_recent >= 10 THEN RETURN; END IF;', "RAISE EXCEPTION 'limite';"))).toContain('log-excepcion')
+    expect(det(real.replace('IF v_recent >= 60 THEN', 'IF v_recent >= 6000 THEN'))).toContain('log-limite-anon')
+    expect(det(real.replace('v_recent  INTEGER;', 'v_recent INTEGER; email TEXT;'))).toContain('pii-en-reporte')
+    expect(det(real.replace('REVOKE ALL ON FUNCTION public.log_client_error(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC;', ''))).toEqual(['log-revoke'])
+  })
+  it('cada RPC admin exige is_admin, audita y revoca anon', () => {
+    for (const fn of ['admin_credit_30_days', 'admin_set_access', 'admin_reset_devices', 'admin_set_whatsapp']) {
+      expect(det(real.replace(new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn}\\([^)]*\\) FROM PUBLIC, anon;`), ''))).toEqual([`${fn}-revoke`])
+      expect(det(real + `\nGRANT EXECUTE ON FUNCTION public.${fn}(UUID) TO anon;`)).toContain(`${fn}-grant-anon`)
+    }
+    expect(det(real.replace("RAISE EXCEPTION 'No tienes permiso para cambiar el acceso'", 'NULL; --'))).toEqual([])
+    expect(det(real.replace('IF NOT public.is_admin() THEN\n    RAISE EXCEPTION \'No tienes permiso para liberar dispositivos\'', 'IF FALSE THEN\n    RAISE EXCEPTION \'x\''))).toEqual(['admin_reset_devices-is-admin'])
+    const ins = "INSERT INTO public.admin_actions (admin_id, action, target_id, details)\n  VALUES (auth.uid(), 'set_access', target_id, jsonb_build_object('status', p_status));"
+    expect(real).toContain(ins)
+    expect(det(real.replace(ins, 'NULL;'))).toEqual(['admin_set_access-audita'])
+  })
+  it('la auditoria del WhatsApp nunca guarda el telefono', () => {
+    expect(det(real.replace("jsonb_build_object('configured', v_value <> '')", "jsonb_build_object('configured', true, 'phone', v_value)"))).toEqual(['whatsapp-sin-pii'])
+    expect(det(real.replace("jsonb_build_object('configured', v_value <> '')", "jsonb_build_object('phone', v_value)"))).toEqual(['whatsapp-sin-pii'])
+  })
+  it('archivo vacio falla y nunca imprime el texto', () => {
+    const r = checkAuditSql('')
+    expect(r.length).toBeGreaterThan(10)
+    expect(r.every((f) => f.regla === 'AUDIT-SQL')).toBe(true)
+    expect(JSON.stringify(checkAuditSql('GRANT ALL ON public.admin_actions TO anon secretoXYZ'))).not.toContain('secretoXYZ')
   })
 })
 
