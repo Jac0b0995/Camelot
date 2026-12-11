@@ -9,6 +9,15 @@ import { hasForbiddenDecl } from './xmlLite'
 export { parseRekordbox, parseTraktor, parseVirtualDj, parseCsv }
 export { normalizeKey, traktorKeyToId } from './keyNormalizer'
 export { LIBRARY_LIMITS }
+export { buildSnapshot, parseSnapshot, SNAPSHOT_MAX_BYTES, SNAPSHOT_MAX_INPUT_BYTES } from './snapshot'
+export type {
+  BuildSnapshotOptions,
+  SnapshotExportResult,
+  SnapshotImportError,
+  SnapshotImportResult,
+  SnapshotWarning,
+  SnapshotWarningCode,
+} from './snapshot'
 export type { CrateTrack, LibraryFormat, ParseErrorCode, ParseResult, ParseWarning, ParseWarningCode } from './libraryTypes'
 
 export interface ParseLibraryOptions {
